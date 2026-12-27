@@ -8,6 +8,10 @@
 
 **qalculate-silica** brings the [Qalculate!](https://qalculate.github.io/) calculation engine (`libqalculate` 5.9.0) to Sailfish OS (`aarch64` / `i486`) with a native Silica QML + C++ interface.
 
+<p align="center">
+  <img src="docs/assets/qalculate-silica-demo.webp" alt="qalculate-silica demo" width="280" />
+</p>
+
 ## Features
 
 - **Selectable Keypads** (horizontally scrollable mode tabs):
@@ -72,6 +76,9 @@ The `scripts/` and `tests/ui/` directories also provide an automated virtual tou
 
 # Reinstall i486 RPMs and run the full E2E UI test suite
 QALC_INSTALL=1 ./scripts/sfdk-test-ui.sh
+
+# Record the UI test suite into 75%-scaled (384x852) GIF, WebP, and MP4 animations
+./scripts/record-ui-demo.py
 ```
 
 ## Versioning & Releases
