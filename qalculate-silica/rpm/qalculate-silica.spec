@@ -1,6 +1,6 @@
 Name:       harbour-qalculate
 Summary:    Qalculate for Sailfish OS
-Version:    0.4.0
+Version:    0.5.0
 Release:    1
 License:    GPLv2+
 URL:        https://github.com/Qalculate/libqalculate
@@ -46,6 +46,9 @@ desktop-file-install --delete-original \
 %{_datadir}/icons/hicolor/*/apps/%{name}.png
 
 %changelog
+* Sun Dec 27 2026 Lukasz Tuz <lukasz@bitsandpixels.io> - 0.5.0-1
+- Release 0.5.0
+
 * Sun Dec 27 2026 Lukasz Tuz <lukasz@bitsandpixels.io> - 0.4.0-1
 - Release 0.4.0
 
