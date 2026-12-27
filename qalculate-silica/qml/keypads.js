@@ -13,7 +13,7 @@ var numeric = [
     [ k("0", "0", "num"), k(".", ".", "num"), a("=", "eval", "eq"), k("+", "+", "op") ]
 ]
 
-var names = ["General", "Scientific", "Programming", "Algebra", "Date & time", "Basic"]
+var names = ["General", "Scientific", "Programming", "Algebra", "Date & time", "Basic", "RPN"]
 
 // Full 4x5 layout for "Basic" mode (replaces function + shared numeric blocks)
 var basic = [
@@ -22,6 +22,16 @@ var basic = [
     [ k("4", "4", "num"), k("5", "5", "num"), k("6", "6", "num"), k("−", "−", "op") ],
     [ k("1", "1", "num"), k("2", "2", "num"), k("3", "3", "num"), k("+", "+", "op") ],
     [ k("0", "0", "num"), k(".", ".", "num"), a("⌫", "back"), a("=", "eval", "eq") ]
+]
+
+// Full layout for "RPN" mode (quick stack controls + direct RPN binary operators + ENT)
+var rpn = [
+    [ a("SWAP", "rpn:swap"), a("DUP", "rpn:dup"), a("DROP", "rpn:drop"), a("+/−", "negate", "op"), k("EXP", "E", "op") ],
+    [ k("(", "(", "op"), k(")", ")", "op"), a("⌫", "back"), a("C", "clear") ],
+    [ k("7", "7", "num"), k("8", "8", "num"), k("9", "9", "num"), a("÷", "rpn:div", "op") ],
+    [ k("4", "4", "num"), k("5", "5", "num"), k("6", "6", "num"), a("×", "rpn:mul", "op") ],
+    [ k("1", "1", "num"), k("2", "2", "num"), k("3", "3", "num"), a("−", "rpn:sub", "op") ],
+    [ k("0", "0", "num"), k(".", ".", "num"), a("ENT", "rpn:enter", "eq"), a("+", "rpn:add", "op") ]
 ]
 
 var functions = [
@@ -62,5 +72,7 @@ var functions = [
         [ k("\"", "\"", "op"), k(":", ":", "op"), k("-", "-", "op"), k(",", ", ", "op"), a("ans", "ans") ]
     ],
     // 5: Basic (uses Keypads.basic full-grid layout)
+    [],
+    // 6: RPN (uses Keypads.rpn full-grid layout)
     []
 ]

@@ -10,6 +10,8 @@ Page {
     property string errorText
     property string previewText
     property bool resizeMode: false
+    readonly property bool isRpnMode: Engine.keypad === 6
+    property int editingRpnIndex: 0
 
     function insert(text) {
         var p = input.cursorPosition
@@ -27,15 +29,34 @@ Page {
         resultText = ""
         errorText = ""
     }
-    function calculate() {
-        var r = Engine.evaluate(input.text)
+    function applyRpnResult(r) {
         if (r.ok) {
-            resultText = r.result
+            input.text = ""
+            editingRpnIndex = 0
+            resultText = r.top !== undefined ? r.top : ""
             errorText = ""
             previewText = ""
         } else {
             resultText = ""
-            errorText = r.error
+            errorText = r.error || ""
+        }
+    }
+    function calculate() {
+        if (page.isRpnMode) {
+            var r = editingRpnIndex > 0
+                ? Engine.rpnReplace(editingRpnIndex, input.text)
+                : Engine.rpnPush(input.text)
+            applyRpnResult(r)
+            return
+        }
+        var res = Engine.evaluate(input.text)
+        if (res.ok) {
+            resultText = res.result
+            errorText = ""
+            previewText = ""
+        } else {
+            resultText = ""
+            errorText = res.error
         }
     }
     function toggleSign() {
@@ -58,9 +79,26 @@ Page {
         errorText = ""
     }
     function act(action) {
+        if (action.indexOf("rpn:") === 0) {
+            var op = action.substring(4)
+            if (op === "enter") { calculate(); return }
+            if (op === "swap") { rpnPanel.selectedIndex = Engine.rpnSwap(rpnPanel.selectedIndex); return }
+            if (op === "dup") { Engine.rpnDuplicate(rpnPanel.selectedIndex); return }
+            if (op === "drop") { Engine.rpnDelete(rpnPanel.selectedIndex); return }
+            if (op === "clear") { editingRpnIndex = 0; rpnPanel.selectedIndex = -1; Engine.rpnClear(); return }
+            if (op === "add" || op === "sub" || op === "mul" || op === "div" || op === "pow") {
+                applyRpnResult(Engine.rpnApplyBinary(op, input.text))
+                return
+            }
+            if (op === "neg" || op === "inv" || op === "sqrt" || op === "sum") {
+                applyRpnResult(Engine.rpnApplyUnary(op, input.text))
+                return
+            }
+            return
+        }
         switch (action) {
         case "back": backspace(); break
-        case "clear": input.text = ""; resultText = ""; errorText = ""; break
+        case "clear": input.text = ""; editingRpnIndex = 0; resultText = ""; errorText = ""; break
         case "eval": calculate(); break
         case "negate": toggleSign(); break
         case "ans":
@@ -87,7 +125,15 @@ Page {
     }
     Connections {
         target: Engine
-        onKeypadChanged: previewTimer.restart()
+        onKeypadChanged: {
+            if (!page.isRpnMode)
+                page.editingRpnIndex = 0
+            previewTimer.restart()
+        }
+        onRpnStackChanged: {
+            if (page.isRpnMode && Engine.rpnStack.length === 0)
+                page.resultText = ""
+        }
         onAngleUnitChanged: previewTimer.restart()
         onOutputBaseChanged: previewTimer.restart()
         onProgBaseChanged: previewTimer.restart()
@@ -138,11 +184,12 @@ Page {
                 height: Theme.itemSizeSmall * 0.85
             }
 
-            // Inline scrollable history above current operation (newest at bottom, older toward top)
+            // Inline scrollable history above current operation (hidden in RPN mode)
             SilicaListView {
                 id: historyView
                 readonly property bool hideFirst: page.resultText !== ""
                 readonly property int visibleCount: Math.max(0, count - (hideFirst && count > 0 ? 1 : 0))
+                visible: !page.isRpnMode
                 anchors {
                     top: pulleySpacer.bottom
                     left: parent.left
@@ -210,6 +257,53 @@ Page {
                 }
             }
 
+            // Qalculate RPN stack workspace (shown in RPN keypad mode)
+            RpnStackPanel {
+                id: rpnPanel
+                visible: page.isRpnMode
+                interactiveEnabled: !page.resizeMode
+                anchors {
+                    top: pulleySpacer.bottom
+                    left: parent.left
+                    right: parent.right
+                    bottom: currentBlock.top
+                    bottomMargin: Theme.paddingSmall / 2
+                }
+                onBinaryOpRequested: page.applyRpnResult(Engine.rpnApplyBinary(op, input.text))
+                onUnaryOpRequested: page.applyRpnResult(Engine.rpnApplyUnary(op, input.text))
+                onCopyRequested: { Clipboard.text = text; notice.show() }
+                onStackActionRequested: {
+                    switch (action) {
+                    case "up": selectedIndex = Engine.rpnMoveUp(selectedIndex); break
+                    case "down": selectedIndex = Engine.rpnMoveDown(selectedIndex); break
+                    case "swap": selectedIndex = Engine.rpnSwap(selectedIndex); break
+                    case "dup": Engine.rpnDuplicate(selectedIndex); break
+                    case "undo": Engine.rpnUndo(); break
+                    case "delete": Engine.rpnDelete(selectedIndex); break
+                    case "edit":
+                        if (Engine.rpnStack.length > 0) {
+                            var idx = selectedIndex > 0 ? selectedIndex : 1
+                            var row = Engine.rpnStack[idx - 1]
+                            if (row) {
+                                input.text = row.value
+                                input.cursorPosition = input.text.length
+                                page.editingRpnIndex = idx
+                                page.resultText = ""
+                                page.errorText = ""
+                            }
+                        }
+                        break
+                    case "clear":
+                        page.editingRpnIndex = 0
+                        selectedIndex = -1
+                        Engine.rpnClear()
+                        page.resultText = ""
+                        page.errorText = ""
+                        break
+                    }
+                }
+            }
+
             // Current operation (expression + result/preview + cursor/mode bar)
             Column {
                 id: currentBlock
@@ -222,7 +316,7 @@ Page {
                     }
                     height: 1
                     color: Theme.rgba(Theme.highlightColor, 0.28)
-                    visible: historyView.visibleCount > 0
+                    visible: !page.isRpnMode && historyView.visibleCount > 0
                 }
 
                 // Expression input

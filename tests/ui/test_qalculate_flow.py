@@ -77,6 +77,7 @@ class UILayout:
         fn_row_h = unit_h * 0.8
         num_row_h = unit_h
         basic_row_h = body_h / 5.0
+        rpn_row_h = body_h / 6.0
 
         def col_x(col: int, cols: int) -> float:
             return keypad_x + keypad_actual_w * (col + 0.5) / cols
@@ -90,6 +91,9 @@ class UILayout:
         def basic_y(row: int) -> float:
             return keypad_y + tab_h + pad_s + (row + 0.5) * basic_row_h
 
+        def rpn_y(row: int) -> float:
+            return keypad_y + tab_h + pad_s + (row + 0.5) * rpn_row_h
+
         self._fn_y = fn_y
         self.tab_y = keypad_y + 0.5 * tab_h
         tab_w = keypad_actual_w / 4.35
@@ -98,8 +102,9 @@ class UILayout:
             "scientific": (keypad_x + 1.5 * tab_w, self.tab_y),
             "programming": (keypad_x + 2.5 * tab_w, self.tab_y),
             "algebra": (keypad_x + 3.5 * tab_w, self.tab_y),
-            "datetime": (keypad_x + keypad_actual_w - 1.5 * tab_w, self.tab_y),
-            "basic": (keypad_x + keypad_actual_w - 0.5 * tab_w, self.tab_y),
+            "datetime": (keypad_x + keypad_actual_w - 2.5 * tab_w, self.tab_y),
+            "basic": (keypad_x + keypad_actual_w - 1.5 * tab_w, self.tab_y),
+            "rpn": (keypad_x + keypad_actual_w - 0.5 * tab_w, self.tab_y),
         }
         self.tab_swipe_left = (keypad_x + keypad_actual_w * 0.86, self.tab_y,
                                keypad_x + keypad_actual_w * 0.08, self.tab_y)
@@ -130,9 +135,40 @@ class UILayout:
             "0": (col_x(0, 4), basic_y(4)), ".": (col_x(1, 4), basic_y(4)),
             "back": (col_x(2, 4), basic_y(4)), "=": (col_x(3, 4), basic_y(4)),
         }
+        self.rpn = {
+            "SWAP": (col_x(0, 5), rpn_y(0)), "DUP": (col_x(1, 5), rpn_y(0)),
+            "DROP": (col_x(2, 5), rpn_y(0)), "+/-": (col_x(3, 5), rpn_y(0)),
+            "EXP": (col_x(4, 5), rpn_y(0)),
+            "(": (col_x(0, 4), rpn_y(1)), ")": (col_x(1, 4), rpn_y(1)),
+            "back": (col_x(2, 4), rpn_y(1)), "C": (col_x(3, 4), rpn_y(1)),
+            "7": (col_x(0, 4), rpn_y(2)), "8": (col_x(1, 4), rpn_y(2)),
+            "9": (col_x(2, 4), rpn_y(2)), "÷": (col_x(3, 4), rpn_y(2)),
+            "4": (col_x(0, 4), rpn_y(3)), "5": (col_x(1, 4), rpn_y(3)),
+            "6": (col_x(2, 4), rpn_y(3)), "×": (col_x(3, 4), rpn_y(3)),
+            "1": (col_x(0, 4), rpn_y(4)), "2": (col_x(1, 4), rpn_y(4)),
+            "3": (col_x(2, 4), rpn_y(4)), "−": (col_x(3, 4), rpn_y(4)),
+            "0": (col_x(0, 4), rpn_y(5)), ".": (col_x(1, 4), rpn_y(5)),
+            "ENT": (col_x(2, 4), rpn_y(5)), "+": (col_x(3, 4), rpn_y(5)),
+        }
 
         row_scale_h = min(lg, max(sm * 0.78, ops_h * 0.145))
         toolbar_h = min(xs, max(sm * 0.62, ops_h * 0.105))
+        panel_top = sm * 0.85
+        panel_bottom = ops_h - toolbar_h - 2.0 * row_scale_h - pad_s * 0.5
+        panel_h = max(120.0, panel_bottom - panel_top)
+        side_col_w = min(sm * 0.92, max(xs * 0.62, ops_w * 0.13))
+        op_btn_h = max(xs * 0.30, (panel_h - pad_s) / 9.2)
+        act_btn_h = max(xs * 0.35, panel_h / 8.0)
+        left_x = pad_s + 0.5 * side_col_w
+        right_x = ops_w - pad_s - 0.5 * side_col_w
+        self.rpn_side_ops = {
+            op: (left_x, panel_top + (idx + 0.5) * op_btn_h + (0.6 * pad_s if idx >= 5 else 0.0))
+            for idx, op in enumerate(("add", "sub", "mul", "div", "pow", "neg", "inv", "sqrt", "sum"))
+        }
+        self.rpn_side_acts = {
+            act: (right_x, panel_top + (idx + 0.5) * act_btn_h)
+            for idx, act in enumerate(("up", "down", "swap", "dup", "undo", "delete", "edit", "clear"))
+        }
         toolbar_y = ops_h - 0.5 * toolbar_h
         input_y = ops_h - toolbar_h - 1.5 * row_scale_h
         self.main_input_area = (ops_w * 0.68, input_y)
@@ -164,6 +200,8 @@ class UILayout:
         self.set_approx_y = self.set_fractions_y + sm
         self.set_base_y = self.set_approx_y + sm
         self.set_keyboard_switch = (self.w * 0.40, self.set_base_y + 0.5 * sm + 0.5 * md)
+        self.set_modes_button = (self.w * 0.40, self.set_base_y + 0.5 * sm + md + 0.5 * sm)
+        self.set_rpn_mode_switch = (self.w * 0.40, lg + 6.5 * sm)
         self.combo_step = sm
 
         # Sub-page controls
@@ -272,6 +310,18 @@ class QalculateUITest(unittest.TestCase):
         h = self.history()
         return h[0]["result"] if h else None
 
+    def rpn_stack(self) -> List[str]:
+        val = self.read_conf().get("rpnStack", "")
+        if not val:
+            return []
+        if val.startswith('"@ByteArray(') or val.startswith("@ByteArray("):
+            val = val[val.index("(") + 1: val.rindex(")")]
+        val = val.strip('"').replace('\\"', '"').replace("\\\\", "\\")
+        try:
+            return json.loads(val)
+        except ValueError:
+            return []
+
     def open_menu(self, entry: str):
         self.ui.swipe(*self.layout.pulley_swipe, duration_ms=600)
         time.sleep(1.0)
@@ -287,7 +337,9 @@ class QalculateUITest(unittest.TestCase):
         self.tap((cx, combo_y + (item_index + 1) * self.layout.combo_step), wait=0.7)
 
     def select_keypad(self, name: str):
-        if name in ("datetime", "basic"):
+        if name in ("datetime", "basic", "rpn"):
+            self.ui.swipe(*self.layout.tab_swipe_left, duration_ms=350)
+            time.sleep(0.25)
             self.ui.swipe(*self.layout.tab_swipe_left, duration_ms=350)
             time.sleep(0.4)
         elif name == "general":
@@ -466,6 +518,37 @@ class QalculateUITest(unittest.TestCase):
         self.assert_alive(pid)
         self.select_keypad("general")
 
+    def test_49_rpn_keypad(self):
+        pid = self.pid()
+        self.select_keypad("rpn")
+
+        def rpn_tap(seq):
+            for key in seq:
+                self.tap(self.layout.rpn[key], wait=0.38)
+
+        # Build stack: 5, 2, 3, then compute (2 * 3) = 6 -> 5 + 6 = 11 -> DUP -> [11, 11]
+        rpn_tap(["5", "ENT", "2", "ENT", "3", "ENT"])
+        self.assertEqual(self.rpn_stack(), ["5", "2", "3"])
+
+        rpn_tap(["×", "+"])
+        self.assertEqual(self.rpn_stack(), ["11"])
+
+        # Push 9, apply sqrt -> [11, 3], then side-panel sum -> [14]
+        rpn_tap(["9", "ENT"])
+        self.shot("49-rpn")
+        self.tap(self.layout.rpn_side_ops["sqrt"], wait=0.5)
+        self.assertEqual(self.rpn_stack(), ["11", "3"])
+
+        self.tap(self.layout.rpn_side_ops["sum"], wait=0.5)
+        self.assertEqual(self.rpn_stack(), ["14"])
+
+        # Clear stack cleanly via right control bar
+        self.tap(self.layout.rpn_side_acts["clear"], wait=0.5)
+        self.assertEqual(self.rpn_stack(), [])
+
+        self.assert_alive(pid)
+        self.select_keypad("general")
+
     def test_50_unit_converter(self):
         pid = self.pid()
         self.open_menu("units")
@@ -555,6 +638,16 @@ class QalculateUITest(unittest.TestCase):
         self.pick_combo(self.layout.set_base_y, 2)        # Decimal (10)
         self.assertEqual(self.read_conf().get("angleUnit"), "0")
         self.assertEqual(self.read_conf().get("outputBase"), "10")
+
+        # 7. Displayed keypad modes sub-page: toggle RPN off then back on
+        self.tap(self.layout.set_modes_button, wait=0.8)
+        self.tap(self.layout.set_rpn_mode_switch, wait=0.5)
+        self.assertEqual(self.read_conf().get("enabledKeypads", "").strip('"'), "0,1,2,3,4,5")
+        self.shot("76-settings-keypads")
+        self.tap(self.layout.set_rpn_mode_switch, wait=0.5)
+        self.assertEqual(self.read_conf().get("enabledKeypads", "").strip('"'), "0,1,2,3,4,5,6")
+        self.go_back()
+
         self.go_back()
         self.assert_alive(pid)
 

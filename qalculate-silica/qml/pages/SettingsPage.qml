@@ -1,5 +1,6 @@
 import QtQuick 2.0
 import Sailfish.Silica 1.0
+import "../keypads.js" as Keypads
 
 Page {
     allowedOrientations: Orientation.All
@@ -77,6 +78,13 @@ Page {
                 description: qsTr("Type expressions with the system keyboard instead of the keypad")
                 checked: Engine.keyboardInput
                 onCheckedChanged: Engine.keyboardInput = checked
+            }
+
+            ValueButton {
+                width: parent.width
+                label: qsTr("Displayed keypad modes")
+                value: qsTr("%1 of %2").arg(Engine.enabledKeypads.length).arg(Keypads.names.length)
+                onClicked: pageStack.push(Qt.resolvedUrl("KeypadModesPage.qml"))
             }
         }
         VerticalScrollDecorator { }

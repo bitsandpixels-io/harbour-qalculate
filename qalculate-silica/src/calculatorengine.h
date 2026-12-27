@@ -35,6 +35,9 @@ class CalculatorEngine : public QObject
     Q_PROPERTY(int progBase READ progBase WRITE setProgBase NOTIFY progBaseChanged)
     Q_PROPERTY(bool keyboardInput READ keyboardInput WRITE setKeyboardInput NOTIFY keyboardInputChanged)
     Q_PROPERTY(double keypadSplit READ keypadSplit WRITE setKeypadSplit NOTIFY keypadSplitChanged)
+    Q_PROPERTY(QVariantList enabledKeypads READ enabledKeypads WRITE setEnabledKeypads NOTIFY enabledKeypadsChanged)
+    Q_PROPERTY(QVariantList rpnStack READ rpnStack NOTIFY rpnStackChanged)
+    Q_PROPERTY(bool canRpnUndo READ canRpnUndo NOTIFY rpnStackChanged)
     Q_PROPERTY(QVariantList history READ history NOTIFY historyChanged)
     Q_PROPERTY(QString lastExpression READ lastExpression NOTIFY lastChanged)
     Q_PROPERTY(QString lastResult READ lastResult NOTIFY lastChanged)
@@ -57,6 +60,9 @@ public:
     int progBase() const { return m_progBase; }
     bool keyboardInput() const { return m_keyboardInput; }
     double keypadSplit() const { return m_keypadSplit; }
+    QVariantList enabledKeypads() const;
+    QVariantList rpnStack() const { return m_rpnStack; }
+    bool canRpnUndo() const { return !m_rpnUndo.isEmpty(); }
     QVariantList history() const { return m_history; }
     QString lastExpression() const { return m_lastExpression; }
     QString lastResult() const { return m_lastResult; }
@@ -75,6 +81,9 @@ public:
     void setProgBase(int v);
     void setKeyboardInput(bool v);
     void setKeypadSplit(double v);
+    void setEnabledKeypads(const QVariantList &modes);
+    Q_INVOKABLE bool isKeypadEnabled(int index) const;
+    Q_INVOKABLE void setKeypadEnabled(int index, bool enabled);
 
     // Evaluates and records into history. Returns {ok, result, parsed, error, warnings}
     Q_INVOKABLE QVariantMap evaluate(const QString &expression);
@@ -82,6 +91,19 @@ public:
     Q_INVOKABLE QString preview(const QString &expression);
     Q_INVOKABLE void clearHistory();
     Q_INVOKABLE void requestExpression(const QString &expression);
+
+    // RPN stack operations (1-based index; index <= 0 targets top / whole-stack rotate)
+    Q_INVOKABLE QVariantMap rpnPush(const QString &expression);
+    Q_INVOKABLE QVariantMap rpnReplace(int index, const QString &expression);
+    Q_INVOKABLE QVariantMap rpnApplyBinary(const QString &opName, const QString &pendingExpr = QString());
+    Q_INVOKABLE QVariantMap rpnApplyUnary(const QString &opName, const QString &pendingExpr = QString());
+    Q_INVOKABLE int rpnMoveUp(int index = -1);
+    Q_INVOKABLE int rpnMoveDown(int index = -1);
+    Q_INVOKABLE int rpnSwap(int index = -1);
+    Q_INVOKABLE void rpnDuplicate(int index = -1);
+    Q_INVOKABLE void rpnDelete(int index = -1);
+    Q_INVOKABLE void rpnClear();
+    Q_INVOKABLE void rpnUndo();
 
     // Units
     Q_INVOKABLE QVariantList unitCategories();
@@ -105,6 +127,8 @@ signals:
     void progBaseChanged();
     void keyboardInputChanged();
     void keypadSplitChanged();
+    void enabledKeypadsChanged();
+    void rpnStackChanged();
     void historyChanged();
     void lastChanged();
     void busyChanged();
@@ -124,6 +148,14 @@ private:
                   bool unicode, bool formatForBase, bool mixedUnits = true);
     void saveHistory();
     void loadHistory();
+    void loadEnabledKeypads();
+    void saveEnabledKeypads();
+    void rebuildRpnStackView();
+    void pushRpnUndo();
+    QStringList serializeRpnStack() const;
+    void restoreRpnStack(const QStringList &items);
+    void saveRpnStack();
+    void loadRpnStack();
 
     Calculator *m_calc;
     QSettings m_settings;
@@ -140,6 +172,9 @@ private:
     bool m_keyboardInput;
     double m_keypadSplit;
     QTimer m_splitSaveTimer;
+    QList<int> m_enabledKeypads;
+    QVariantList m_rpnStack;
+    QList<QStringList> m_rpnUndo;
     bool m_busy;
     QVariantList m_history;
     QString m_lastExpression;

@@ -34,7 +34,7 @@ Column {
     readonly property real unitRowHeight: Math.max(12, (bodyHeight - Theme.paddingSmall) / 9.0)
     readonly property real fnRowHeight: unitRowHeight * 0.8
     readonly property real numRowHeight: unitRowHeight
-    readonly property real basicRowHeight: bodyHeight / Keypads.basic.length
+    readonly property real basicRowHeight: bodyHeight / Math.max(1, customRows.length)
 
     // Scrollable keypad selector
     SilicaFlickable {
@@ -45,20 +45,24 @@ Column {
         flickableDirection: Flickable.HorizontalFlick
         clip: true
 
-        function ensureVisible(idx) {
-            if (idx < 0 || idx >= tabRepeater.count) return
-            var item = tabRepeater.itemAt(idx)
-            if (!item) return
-            if (item.x < contentX) {
-                contentX = item.x
-            } else if (item.x + item.width > contentX + width) {
-                contentX = Math.min(contentWidth - width, item.x + item.width - width)
+        function ensureVisible(keypadId) {
+            for (var i = 0; i < tabRepeater.count; ++i) {
+                var item = tabRepeater.itemAt(i)
+                if (item && item.keypadId === keypadId) {
+                    if (item.x < contentX) {
+                        contentX = item.x
+                    } else if (item.x + item.width > contentX + width) {
+                        contentX = Math.min(contentWidth - width, item.x + item.width - width)
+                    }
+                    return
+                }
             }
         }
 
         Connections {
             target: Engine
             onKeypadChanged: tabBar.ensureVisible(Engine.keypad)
+            onEnabledKeypadsChanged: tabBar.ensureVisible(Engine.keypad)
         }
         Component.onCompleted: ensureVisible(Engine.keypad)
 
@@ -67,25 +71,26 @@ Column {
             height: parent.height
             Repeater {
                 id: tabRepeater
-                model: Keypads.names
+                model: Engine.enabledKeypads
                 BackgroundItem {
+                    property int keypadId: modelData
                     width: Math.max(pad.width / 4.35, tabLabel.implicitWidth + Theme.paddingLarge * 1.5)
                     height: tabBar.height
-                    onClicked: { Engine.keypad = index; tabBar.ensureVisible(index) }
+                    onClicked: { Engine.keypad = keypadId; tabBar.ensureVisible(keypadId) }
                     Label {
                         id: tabLabel
                         anchors.centerIn: parent
-                        text: qsTr(modelData)
+                        text: qsTr(Keypads.names[keypadId])
                         font.pixelSize: Theme.fontSizeExtraSmall
-                        color: Engine.keypad === index ? Theme.highlightColor : Theme.secondaryColor
-                        font.bold: Engine.keypad === index
+                        color: Engine.keypad === keypadId ? Theme.highlightColor : Theme.secondaryColor
+                        font.bold: Engine.keypad === keypadId
                     }
                     Rectangle {
                         anchors { bottom: parent.bottom; horizontalCenter: parent.horizontalCenter }
                         width: parent.width - Theme.paddingLarge
                         height: Theme.paddingSmall / 2
                         radius: height / 2
-                        visible: Engine.keypad === index
+                        visible: Engine.keypad === keypadId
                         color: Theme.highlightColor
                     }
                 }
@@ -95,7 +100,9 @@ Column {
 
     Item { width: 1; height: Theme.paddingSmall }
 
-    readonly property bool isCustomLayout: Engine.keypad === 5
+    readonly property bool isRpnLayout: Engine.keypad === 6
+    readonly property bool isCustomLayout: Engine.keypad === 5 || isRpnLayout
+    readonly property var customRows: isRpnLayout ? Keypads.rpn : Keypads.basic
 
     // Fixed-height keypad body so switching modes never shifts the tab bar or history
     Item {
@@ -158,7 +165,7 @@ Column {
             visible: pad.isCustomLayout
             width: parent.width
             Repeater {
-                model: Keypads.basic
+                model: pad.customRows
                 Row {
                     width: pad.width
                     property var rowKeys: modelData

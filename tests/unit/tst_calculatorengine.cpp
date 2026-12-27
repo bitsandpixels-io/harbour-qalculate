@@ -363,6 +363,115 @@ private slots:
         CalculatorEngine reloaded(cfg);
         QCOMPARE(reloaded.keypadSplit(), 0.52);
     }
+
+    void displayedKeypadModesSelectionAndPersistence()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString cfg = makeConfigPath(dir);
+
+        {
+            CalculatorEngine engine(cfg);
+            QCOMPARE(engine.enabledKeypads().size(), 7);
+            for (int i = 0; i < 7; ++i)
+                QCOMPARE(engine.isKeypadEnabled(i), true);
+
+            engine.setKeypad(6);
+            QCOMPARE(engine.keypad(), 6);
+
+            // Disabling the currently active mode falls back to the first enabled mode.
+            engine.setKeypadEnabled(6, false);
+            QCOMPARE(engine.isKeypadEnabled(6), false);
+            QCOMPARE(engine.keypad(), 0);
+
+            // Selecting a disabled mode is ignored.
+            engine.setKeypad(6);
+            QCOMPARE(engine.keypad(), 0);
+
+            // Disable modes until only 5 (Basic) and 6 (RPN) remain; re-enable RPN first.
+            engine.setKeypadEnabled(6, true);
+            for (int i = 0; i <= 4; ++i)
+                engine.setKeypadEnabled(i, false);
+            QCOMPARE(engine.enabledKeypads(), QVariantList({5, 6}));
+            QCOMPARE(engine.keypad(), 5);
+
+            engine.setKeypadEnabled(5, false);
+            QCOMPARE(engine.enabledKeypads(), QVariantList({6}));
+            QCOMPARE(engine.keypad(), 6);
+
+            // Cannot disable the last remaining enabled keypad mode.
+            engine.setKeypadEnabled(6, false);
+            QCOMPARE(engine.enabledKeypads(), QVariantList({6}));
+            QCOMPARE(engine.keypad(), 6);
+        }
+
+        CalculatorEngine reloaded(cfg);
+        QCOMPARE(reloaded.enabledKeypads(), QVariantList({6}));
+        QCOMPARE(reloaded.keypad(), 6);
+    }
+
+    void rpnStackOperationsAndPersistence()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString cfg = makeConfigPath(dir);
+
+        {
+            CalculatorEngine engine(cfg);
+            QVERIFY(engine.rpnStack().isEmpty());
+
+            QCOMPARE(engine.rpnPush(QStringLiteral("5"))["ok"].toBool(), true);
+            QCOMPARE(engine.rpnPush(QStringLiteral("2"))["ok"].toBool(), true);
+            QCOMPARE(engine.rpnPush(QStringLiteral("3 * x"))["ok"].toBool(), true);
+            QCOMPARE(engine.rpnPush(QStringLiteral("535 m"))["top"].toString(), QStringLiteral("535 m"));
+            QCOMPARE(engine.rpnStack().size(), 4);
+            QCOMPARE(engine.rpnStack()[0].toMap()["index"].toInt(), 1);
+            QCOMPARE(engine.rpnStack()[0].toMap()["value"].toString(), QStringLiteral("535 m"));
+            QCOMPARE(engine.rpnStack()[1].toMap()["value"].toString(), QStringLiteral("3x"));
+            QCOMPARE(engine.rpnStack()[2].toMap()["value"].toString(), QStringLiteral("2"));
+            QCOMPARE(engine.rpnStack()[3].toMap()["value"].toString(), QStringLiteral("5"));
+
+            // Swap & Undo
+            engine.rpnSwap(-1);
+            QCOMPARE(engine.rpnStack()[0].toMap()["value"].toString(), QStringLiteral("3x"));
+            QCOMPARE(engine.rpnStack()[1].toMap()["value"].toString(), QStringLiteral("535 m"));
+            QCOMPARE(engine.canRpnUndo(), true);
+            engine.rpnUndo();
+            QCOMPARE(engine.rpnStack()[0].toMap()["value"].toString(), QStringLiteral("535 m"));
+
+            // Move selected register up/down
+            QCOMPARE(engine.rpnMoveUp(3), 2);
+            QCOMPARE(engine.rpnStack()[1].toMap()["value"].toString(), QStringLiteral("2"));
+            QCOMPARE(engine.rpnMoveDown(2), 3);
+            QCOMPARE(engine.rpnStack()[2].toMap()["value"].toString(), QStringLiteral("2"));
+
+            // Duplicate, delete, replace, arithmetic ops (with and without pending expression)
+            engine.rpnClear();
+            QCOMPARE(engine.rpnStack().size(), 0);
+            QCOMPARE(engine.rpnPush(QStringLiteral("10"))["ok"].toBool(), true);
+            QCOMPARE(engine.rpnPush(QStringLiteral("3"))["ok"].toBool(), true);
+            QCOMPARE(engine.rpnApplyBinary(QStringLiteral("sub"))["top"].toString(), QStringLiteral("7"));
+            QCOMPARE(engine.rpnApplyBinary(QStringLiteral("add"), QStringLiteral("2"))["top"].toString(),
+                     QStringLiteral("9"));
+            QCOMPARE(engine.rpnApplyUnary(QStringLiteral("sqrt"))["top"].toString(), QStringLiteral("3"));
+            engine.rpnDuplicate(1);
+            QCOMPARE(engine.rpnStack().size(), 2);
+            QCOMPARE(engine.rpnApplyBinary(QStringLiteral("mul"))["top"].toString(), QStringLiteral("9"));
+            QCOMPARE(engine.rpnApplyUnary(QStringLiteral("neg"))["top"].toString(), QStringLiteral("−9"));
+            QCOMPARE(engine.rpnReplace(1, QStringLiteral("4"))["top"].toString(), QStringLiteral("4"));
+            QCOMPARE(engine.rpnApplyUnary(QStringLiteral("inv"))["top"].toString(), QStringLiteral("0.25"));
+
+            // Sum entire stack
+            QCOMPARE(engine.rpnPush(QStringLiteral("1.75"))["ok"].toBool(), true);
+            QCOMPARE(engine.rpnPush(QStringLiteral("8"))["ok"].toBool(), true);
+            QCOMPARE(engine.rpnApplyUnary(QStringLiteral("sum"))["top"].toString(), QStringLiteral("10"));
+            QCOMPARE(engine.rpnStack().size(), 1);
+        }
+
+        CalculatorEngine reloaded(cfg);
+        QCOMPARE(reloaded.rpnStack().size(), 1);
+        QCOMPARE(reloaded.rpnStack()[0].toMap()["value"].toString(), QStringLiteral("10"));
+    }
 };
 
 QTEST_MAIN(TestCalculatorEngine)
