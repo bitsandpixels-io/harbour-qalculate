@@ -1,0 +1,60 @@
+Name:       libqalculate
+Summary:    Multi-purpose desktop calculator library
+Version:    5.9.0
+Release:    1
+License:    GPLv2+
+URL:        https://github.com/Qalculate/libqalculate
+Source0:    %{name}-%{version}.tar.gz
+BuildRequires: gcc-c++
+BuildRequires: pkgconfig(libxml-2.0)
+BuildRequires: pkgconfig(gmp)
+BuildRequires: gmp-devel
+BuildRequires: mpfr-devel
+BuildRequires: libcurl-devel
+BuildRequires: pkgconfig(libcurl)
+Requires: gmp
+Requires: mpfr
+
+%description
+Qalculate! is a multi-purpose cross-platform desktop calculator with
+arbitrary precision, unit conversion, symbolic calculation, and more.
+This package contains the calculation library and the qalc CLI.
+
+%package devel
+Summary: Development files for %{name}
+Requires: %{name} = %{version}-%{release}
+
+%description devel
+Headers and pkg-config file for libqalculate.
+
+%prep
+
+%build
+rm -rf %{name}-%{version}
+if [ -f %{name}-%{version}.tar.gz ]; then tar xzf %{name}-%{version}.tar.gz; else tar xzf %{SOURCE0}; fi
+cd %{name}-%{version}
+%configure --disable-static --without-icu --disable-nls --disable-insecure \
+    --without-gnuplot-call
+make %{?_smp_mflags}
+
+%install
+cd %{name}-%{version}
+%make_install
+rm -f %{buildroot}%{_libdir}/*.la
+
+%post -p /sbin/ldconfig
+%postun -p /sbin/ldconfig
+
+%files
+%defattr(-,root,root,-)
+%license %{name}-%{version}/COPYING
+%{_bindir}/qalc
+%{_libdir}/libqalculate.so.*
+%{_datadir}/qalculate
+%{_mandir}/man1/qalc.1*
+
+%files devel
+%defattr(-,root,root,-)
+%{_includedir}/libqalculate
+%{_libdir}/libqalculate.so
+%{_libdir}/pkgconfig/libqalculate.pc

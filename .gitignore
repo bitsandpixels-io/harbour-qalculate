@@ -1,0 +1,19 @@
+# Build & test outputs
+build/
+dist/
+**/RPMS/
+**/.sfdk/
+__pycache__/
+*.py[cod]
+
+# Upstream libqalculate tarball and unpacked build tree
+libqalculate/*.tar.gz
+libqalculate/libqalculate-*/
+
+# qmake / compiler artifacts in qalculate-silica
+qalculate-silica/Makefile
+qalculate-silica/*.o
+qalculate-silica/moc_*
+qalculate-silica/qrc_*
+qalculate-silica/qalculate-silica
+qalculate-silica/documentation.list

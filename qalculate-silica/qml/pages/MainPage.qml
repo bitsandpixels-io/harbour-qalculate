@@ -1,0 +1,189 @@
+import QtQuick 2.0
+import Sailfish.Silica 1.0
+import "../components"
+
+Page {
+    id: page
+    allowedOrientations: Orientation.Portrait
+
+    property string resultText
+    property string errorText
+    property string previewText
+
+    function insert(text) {
+        var p = input.cursorPosition
+        input.text = input.text.slice(0, p) + text + input.text.slice(p)
+        input.cursorPosition = p + text.length
+        resultText = ""
+        errorText = ""
+    }
+    function backspace() {
+        var p = input.cursorPosition
+        if (p > 0) {
+            input.text = input.text.slice(0, p - 1) + input.text.slice(p)
+            input.cursorPosition = p - 1
+        }
+        resultText = ""
+        errorText = ""
+    }
+    function calculate() {
+        var r = Engine.evaluate(input.text)
+        if (r.ok) {
+            resultText = r.result
+            errorText = ""
+            previewText = ""
+        } else {
+            resultText = ""
+            errorText = r.error
+        }
+    }
+    function act(action) {
+        switch (action) {
+        case "back": backspace(); break
+        case "clear": input.text = ""; resultText = ""; errorText = ""; break
+        case "eval": calculate(); break
+        case "ans":
+            insert(Engine.lastResult !== "" ? Engine.lastResult : "0")
+            break
+        }
+    }
+
+    Connections {
+        target: Engine
+        onExpressionRequested: { input.text = expression; input.cursorPosition = expression.length; page.resultText = ""; page.errorText = "" }
+    }
+
+    Timer {
+        id: previewTimer
+        interval: 200
+        onTriggered: page.previewText = Engine.preview(input.text)
+    }
+    Connections {
+        target: Engine
+        onKeypadChanged: previewTimer.restart()
+        onAngleUnitChanged: previewTimer.restart()
+        onOutputBaseChanged: previewTimer.restart()
+        onProgBaseChanged: previewTimer.restart()
+        onPrecisionChanged: previewTimer.restart()
+        onNotationChanged: previewTimer.restart()
+        onFractionsChanged: previewTimer.restart()
+        onApproximationChanged: previewTimer.restart()
+    }
+
+    SilicaFlickable {
+        anchors.fill: parent
+        contentHeight: height
+
+        PullDownMenu {
+            MenuItem { text: qsTr("About"); onClicked: pageStack.push(Qt.resolvedUrl("AboutPage.qml")) }
+            MenuItem { text: qsTr("Settings"); onClicked: pageStack.push(Qt.resolvedUrl("SettingsPage.qml")) }
+            MenuItem { text: qsTr("History"); onClicked: pageStack.push(Qt.resolvedUrl("HistoryPage.qml")) }
+            MenuItem { text: qsTr("Number bases"); onClicked: pageStack.push(Qt.resolvedUrl("BasesPage.qml")) }
+            MenuItem { text: qsTr("Unit converter"); onClicked: pageStack.push(Qt.resolvedUrl("UnitsPage.qml")) }
+        }
+
+        Column {
+            id: column
+            anchors { top: parent.top; left: parent.left; right: parent.right }
+
+            Item { width: 1; height: Theme.itemSizeSmall + Theme.paddingMedium } // pulley space
+
+            // Expression input
+            Item {
+                width: parent.width
+                height: Theme.itemSizeLarge
+                TextInput {
+                    id: input
+                    anchors { left: parent.left; right: parent.right; margins: Theme.horizontalPageMargin; verticalCenter: parent.verticalCenter }
+                    readOnly: !Engine.keyboardInput
+                    horizontalAlignment: TextInput.AlignRight
+                    font.pixelSize: Theme.fontSizeExtraLarge
+                    color: Theme.primaryColor
+                    selectionColor: Theme.highlightBackgroundColor
+                    cursorDelegate: Rectangle { width: 2; color: Theme.highlightColor
+                        SequentialAnimation on opacity { loops: Animation.Infinite
+                            NumberAnimation { to: 0; duration: 500 } NumberAnimation { to: 1; duration: 500 } } }
+                    inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
+                    EnterKey.onClicked: page.calculate()
+                    onTextChanged: previewTimer.restart()
+                    Component.onCompleted: forceActiveFocus()
+                    onActiveFocusChanged: if (!activeFocus && !Engine.keyboardInput && page.status === PageStatus.Active) forceActiveFocus()
+                    Connections {
+                        target: page
+                        onStatusChanged: if (page.status === PageStatus.Active) input.forceActiveFocus()
+                    }
+                    Label {
+                        anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                        visible: input.text === ""
+                        text: qsTr("Enter expression")
+                        color: Theme.secondaryColor
+                        font.pixelSize: Theme.fontSizeLarge
+                    }
+                }
+            }
+
+            // Result / preview
+            Item {
+                width: parent.width
+                height: Theme.itemSizeLarge + Theme.paddingLarge
+                BackgroundItem {
+                    anchors.fill: parent
+                    enabled: page.resultText !== ""
+                    onClicked: { Clipboard.text = page.resultText; notice.show() }
+                    onPressAndHold: page.insert(page.resultText)
+                }
+                Label {
+                    id: resultLabel
+                    anchors { left: parent.left; right: parent.right; margins: Theme.horizontalPageMargin; verticalCenter: parent.verticalCenter }
+                    horizontalAlignment: Text.AlignRight
+                    text: page.errorText !== "" ? page.errorText
+                          : (page.resultText !== "" ? "= " + page.resultText : page.previewText)
+                    color: page.errorText !== "" ? Theme.secondaryHighlightColor
+                           : (page.resultText !== "" ? Theme.highlightColor : Theme.secondaryColor)
+                    font.pixelSize: page.resultText !== "" ? Theme.fontSizeExtraLarge : Theme.fontSizeLarge
+                    fontSizeMode: Text.Fit
+                    minimumPixelSize: Theme.fontSizeSmall
+                    wrapMode: Text.Wrap
+                    maximumLineCount: 3
+                    elide: Text.ElideRight
+                }
+            }
+
+            // Cursor navigation row
+            Row {
+                width: parent.width
+                height: Theme.itemSizeExtraSmall
+                Label {
+                    id: notice
+                    function show() { opacity = 1; hide.restart() }
+                    width: parent.width - 2 * Theme.itemSizeSmall
+                    height: parent.height
+                    verticalAlignment: Text.AlignVCenter
+                    leftPadding: Theme.horizontalPageMargin
+                    text: qsTr("Copied")
+                    color: Theme.secondaryColor
+                    font.pixelSize: Theme.fontSizeExtraSmall
+                    opacity: 0
+                    Behavior on opacity { FadeAnimation { } }
+                    Timer { id: hide; interval: 1200; onTriggered: notice.opacity = 0 }
+                }
+                IconButton {
+                    width: Theme.itemSizeSmall; height: parent.height
+                    icon.source: "image://theme/icon-m-left"
+                    onClicked: if (input.cursorPosition > 0) input.cursorPosition -= 1
+                }
+                IconButton {
+                    width: Theme.itemSizeSmall; height: parent.height
+                    icon.source: "image://theme/icon-m-right"
+                    onClicked: if (input.cursorPosition < input.text.length) input.cursorPosition += 1
+                }
+            }
+        }
+
+        Keypad {
+            anchors { left: parent.left; right: parent.right; bottom: parent.bottom; bottomMargin: Theme.paddingMedium }
+            onInsertRequested: page.insert(text)
+            onActionRequested: page.act(action)
+        }
+    }
+}

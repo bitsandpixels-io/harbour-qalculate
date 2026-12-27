@@ -1,0 +1,102 @@
+import QtQuick 2.0
+import Sailfish.Silica 1.0
+import "../keypads.js" as Keypads
+
+// Keypad chooser + function block + numeric block.
+Column {
+    id: pad
+    signal insertRequested(string text)
+    signal actionRequested(string action)
+
+    function keyActive(key) {
+        if (key.a === "angle") return true
+        if (key.a && key.a.indexOf("base:") === 0)
+            return Engine.progBase === parseInt(key.a.substring(5))
+        return false
+    }
+    function keyText(key) {
+        if (key.a === "angle") return [qsTr("DEG"), qsTr("RAD"), qsTr("GRA")][Engine.angleUnit]
+        return key.t
+    }
+    function press(key) {
+        if (key.a === "angle") { Engine.angleUnit = (Engine.angleUnit + 1) % 3; return }
+        if (key.a && key.a.indexOf("base:") === 0) { Engine.progBase = parseInt(key.a.substring(5)); return }
+        if (key.a) actionRequested(key.a)
+        else insertRequested(key.i)
+    }
+
+    // Keypad selector
+    Row {
+        width: parent.width
+        Repeater {
+            model: Keypads.names
+            BackgroundItem {
+                width: pad.width / 4
+                height: Theme.itemSizeExtraSmall
+                onClicked: Engine.keypad = index
+                Label {
+                    anchors.centerIn: parent
+                    text: qsTr(modelData)
+                    font.pixelSize: Theme.fontSizeExtraSmall
+                    color: Engine.keypad === index ? Theme.highlightColor : Theme.secondaryColor
+                    font.bold: Engine.keypad === index
+                }
+                Rectangle {
+                    anchors { bottom: parent.bottom; horizontalCenter: parent.horizontalCenter }
+                    width: parent.width - Theme.paddingLarge
+                    height: Theme.paddingSmall / 2
+                    radius: height / 2
+                    visible: Engine.keypad === index
+                    color: Theme.highlightColor
+                }
+            }
+        }
+    }
+
+    // Fixed height (5 rows) so the keypad selector never jumps between keypads
+    Item {
+        width: pad.width
+        height: Theme.itemSizeSmall * 0.8 * 5
+        Column {
+            width: parent.width
+        Repeater {
+            model: Keypads.functions[Engine.keypad]
+            Row {
+                width: pad.width
+                property var rowKeys: modelData
+                Repeater {
+                    model: rowKeys
+                    KeyButton {
+                        width: pad.width / rowKeys.length
+                        height: Theme.itemSizeSmall * 0.8
+                        text: pad.keyText(modelData)
+                        kind: modelData.kind
+                        active: pad.keyActive(modelData)
+                        onActivated: pad.press(modelData)
+                    }
+                }
+            }
+        }
+        }
+    }
+
+    Item { width: 1; height: Theme.paddingSmall }
+
+    Repeater {
+        model: Keypads.numeric
+        Row {
+            width: pad.width
+            property var rowKeys: modelData
+            Repeater {
+                model: rowKeys
+                KeyButton {
+                    width: pad.width / rowKeys.length
+                    text: modelData.t
+                    kind: modelData.kind
+                    onActivated: pad.press(modelData)
+                    onLongPressed: if (modelData.a === "back") pad.actionRequested("clear")
+                }
+            }
+        }
+    }
+}

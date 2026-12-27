@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+X-Nemo-Application-Type=silica-qt5
+Icon=qalculate-silica
+Exec=qalculate-silica
+Name=Qalculate
+Name[pl]=Qalculate
+Comment=Powerful and versatile calculator
+
+[X-Sailjail]
+Permissions=Internet
+OrganizationName=org.qalculate
+ApplicationName=qalculate-silica
