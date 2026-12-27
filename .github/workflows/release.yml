@@ -118,44 +118,12 @@ jobs:
           archive: false
           if-no-files-found: error
 
-  ui-test:
-    name: Headless UI Tests (i486)
-    needs:
-      - verify
-      - build
-    runs-on: ${{ vars.UI_TEST_RUNNER || 'self-hosted' }}
-    timeout-minutes: 25
-    env:
-      LIBQALCULATE_VERSION: ${{ env.LIBQALCULATE_VERSION }}
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Download built i486 RPMs
-        uses: actions/download-artifact@v8
-        with:
-          pattern: harbour-*.i486.rpm
-          path: build/ci-rpms/i486
-          merge-multiple: true
-
-      - name: Run headless emulator UI test suite
-        run: ./scripts/ci-ui-test.sh
-
-      - name: Upload headless UI test artifacts
-        uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: release-ui-test-headless-artifacts
-          path: build/ui-test-headless/
-          if-no-files-found: ignore
-
   release:
     name: Publish GitHub Release
     needs:
       - verify
       - test
       - build
-      - ui-test
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository

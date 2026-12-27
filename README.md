@@ -110,10 +110,10 @@ The single source of truth for the application version is [`VERSION`](VERSION). 
 ./scripts/bump-version.sh patch -m "Bug fixes"
 ```
 
-GitHub Actions workflows in [`.github/workflows/`](.github/workflows/) automate CI and releases using the official Sailfish OS Platform SDK ([`scripts/ci-sfos.sh`](scripts/ci-sfos.sh)) and headless UI runner ([`scripts/ci-ui-test.sh`](scripts/ci-ui-test.sh)):
+GitHub Actions workflows in [`.github/workflows/`](.github/workflows/) automate CI and releases using the official Sailfish OS Platform SDK ([`scripts/ci-sfos.sh`](scripts/ci-sfos.sh)):
 
-- **CI ([`ci.yml`](.github/workflows/ci.yml))**: verifies `VERSION` ↔ `.spec` sync, runs `i486` QtTest unit tests, builds + validates RPMs for `aarch64`, `armv7hl`, and `i486`, and runs the headless emulator UI suite (`ui-test` on `vars.UI_TEST_RUNNER || 'self-hosted'`). Commits that trigger a release (`release: v*` or commits already tagged `v*`) skip the duplicate CI run.
-- **Release ([`release.yml`](.github/workflows/release.yml))**: on `v*` tags (or manual dispatch), validates tag ↔ `VERSION`, runs unit tests + `i486` headless UI tests, builds RPMs for all three architectures, optionally signs RPMs (`RPM_GPG_PRIVATE_KEY`), generates `SHA256SUMS.txt`, and publishes the GitHub Release.
+- **CI ([`ci.yml`](.github/workflows/ci.yml))**: verifies `VERSION` ↔ `.spec` sync, runs `i486` QtTest unit tests, and builds + validates RPMs for `aarch64`, `armv7hl`, and `i486`. Commits that trigger a release (`release: v*` or commits already tagged `v*`) skip the duplicate CI run.
+- **Release ([`release.yml`](.github/workflows/release.yml))**: on `v*` tags (or manual dispatch), validates tag ↔ `VERSION`, runs `i486` QtTest unit tests, builds RPMs for all three architectures, optionally signs RPMs (`RPM_GPG_PRIVATE_KEY`), generates `SHA256SUMS.txt`, and publishes the GitHub Release.
 
 ## License
 
