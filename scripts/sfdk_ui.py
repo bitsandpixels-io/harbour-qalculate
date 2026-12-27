@@ -468,10 +468,22 @@ def detect_sfdk() -> str:
     raise RuntimeError("Could not find sfdk binary. Set SFDK_BIN=/path/to/sfdk.")
 
 
+def _env_flag(name: str, default: bool = False) -> bool:
+    val = os.environ.get(name)
+    if val is None or not val.strip():
+        return default
+    return val.strip().lower() in ("1", "true", "yes", "on")
+
+
 class EmulatorUI:
     """Client for driving UI interactions and screenshots on the SFDK emulator."""
 
-    def __init__(self, sfdk_bin: Optional[str] = None, emulator_name: Optional[str] = None):
+    def __init__(
+        self,
+        sfdk_bin: Optional[str] = None,
+        emulator_name: Optional[str] = None,
+        headless: Optional[bool] = None,
+    ):
         self.sfdk = sfdk_bin or detect_sfdk()
         self.sdk_root = Path(self.sfdk).resolve().parent.parent
         self.emulator_name = emulator_name or os.environ.get("EMULATOR_NAME", "")
@@ -480,6 +492,8 @@ class EmulatorUI:
         self.ssh_user = os.environ.get("EMULATOR_SSH_USER", "defaultuser")
         self.ssh_key = os.environ.get("EMULATOR_SSH_KEY", "")
         self.vbox_vm = os.environ.get("VBOX_VM_NAME", "")
+        self.headless = _env_flag("SFDK_UI_HEADLESS", False) if headless is None else bool(headless)
+        self.boot_timeout = int(os.environ.get("SFDK_UI_BOOT_TIMEOUT", "180"))
         self._geometry_cache: Optional[Dict[str, int]] = None
         self._detect_device()
 
@@ -516,7 +530,7 @@ class EmulatorUI:
         if not self.ssh_key:
             self.ssh_key = str(self.sdk_root / "vmshare" / "ssh" / "private_keys" / "sdk")
 
-    def ensure_running(self) -> None:
+    def is_running(self) -> bool:
         proc = subprocess.run(
             [self.sfdk, "emulator", "status"],
             stdout=subprocess.PIPE,
@@ -524,25 +538,97 @@ class EmulatorUI:
             text=True,
             check=False,
         )
-        if "running: yes" not in proc.stdout:
-            subprocess.run([self.sfdk, "emulator", "start"], check=True)
+        return "running: yes" in proc.stdout
 
-    def _detect_vbox_vm(self) -> str:
-        if self.vbox_vm:
-            return self.vbox_vm
+    def _default_sfdk_emulator(self) -> Optional[str]:
         proc = subprocess.run(
-            ["VBoxManage", "list", "runningvms"],
+            [self.sfdk, "emulator", "list"],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            check=False,
+        )
+        candidates = []
+        for line in proc.stdout.splitlines():
+            parts = line.strip().split()
+            if not parts or parts[0].startswith("["):
+                continue
+            name = parts[0]
+            if "default" in parts[-1].split(","):
+                return name
+            candidates.append(name)
+        return candidates[0] if candidates else None
+
+    def _parse_vbox_vms(self, running_only: bool = True) -> List[str]:
+        subcmd = "runningvms" if running_only else "vms"
+        proc = subprocess.run(
+            ["VBoxManage", "list", subcmd],
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             text=True,
             check=True,
         )
-        vms = re.findall(r'^"([^"]+)"', proc.stdout, flags=re.MULTILINE)
+        return re.findall(r'^"([^"]+)"', proc.stdout, flags=re.MULTILINE)
+
+    def _detect_vbox_vm(self, running_only: bool = True) -> str:
+        vms = self._parse_vbox_vms(running_only=running_only)
+        if self.vbox_vm:
+            if not running_only or self.vbox_vm in vms:
+                return self.vbox_vm
+        default_emu = self._default_sfdk_emulator()
+        if default_emu and default_emu in vms:
+            self.vbox_vm = default_emu
+            return default_emu
         for vm in vms:
             if "sailfish" in vm.lower():
                 self.vbox_vm = vm
                 return vm
-        raise RuntimeError(f"Could not locate running Sailfish VirtualBox VM in: {proc.stdout}")
+        kind = "running Sailfish VirtualBox VM" if running_only else "Sailfish VirtualBox VM"
+        raise RuntimeError(f"Could not locate {kind} in: {vms}")
+
+    def wait_until_ready(self, timeout_s: Optional[int] = None) -> None:
+        deadline = time.monotonic() + (self.boot_timeout if timeout_s is None else timeout_s)
+        last_err = "timed out waiting for emulator SSH and Wayland compositor"
+        while time.monotonic() < deadline:
+            try:
+                out = self.ssh_run(
+                    "root",
+                    "test -S /run/display/wayland-0 && "
+                    "test -S /run/user/100000/dbus/user_bus_socket && "
+                    "mcetool --status >/dev/null && "
+                    "echo READY || true",
+                ).strip()
+                if out == "READY":
+                    return
+            except Exception as exc:  # noqa: BLE001
+                last_err = str(exc)
+            time.sleep(2.0)
+        raise RuntimeError(f"Headless emulator did not become ready within {self.boot_timeout}s: {last_err}")
+
+    def ensure_running(self) -> None:
+        if self.is_running():
+            return
+        if self.headless:
+            vm = self._detect_vbox_vm(running_only=False)
+            subprocess.run(["VBoxManage", "startvm", vm, "--type", "headless"], check=True)
+            self.wait_until_ready()
+            return
+        subprocess.run([self.sfdk, "emulator", "start"], check=True)
+
+    def stop_vm(self, timeout_s: int = 60) -> None:
+        if not self.is_running():
+            return
+        if self.headless:
+            vm = self._detect_vbox_vm(running_only=True)
+            subprocess.run(["VBoxManage", "controlvm", vm, "acpipowerbutton"], check=False)
+            deadline = time.monotonic() + timeout_s
+            while time.monotonic() < deadline:
+                if not self.is_running():
+                    return
+                time.sleep(1.5)
+            subprocess.run(["VBoxManage", "controlvm", vm, "poweroff"], check=False)
+            return
+        subprocess.run([self.sfdk, "emulator", "stop"], check=True)
 
     def ssh_run(self, user: str, remote_cmd: str, stdin_data: Optional[str] = None) -> str:
         ctl_path = f"/tmp/sfdk-ui-ssh-{user}-{self.ssh_host}-{self.ssh_port}"
@@ -608,6 +694,20 @@ WantedBy=graphical.target
         time.sleep(0.8)
         self._geometry_cache = None
         return self.status()
+
+    def ensure_setup(self) -> bool:
+        """Install/start sfdk-ui-inputd only if its socket or service is unavailable."""
+        self.ensure_running()
+        state = self.ssh_run(
+            "root",
+            "test -S /run/sfdk-ui-inputd.sock && "
+            "systemctl is-active --quiet sfdk-ui-inputd.service && "
+            "echo OK || true",
+        ).strip()
+        if state == "OK":
+            return False
+        self.setup()
+        return True
 
     def _call_daemon(self, payload: Dict[str, object]) -> Dict[str, object]:
         req_json = json.dumps(payload)
@@ -880,8 +980,15 @@ WantedBy=graphical.target
 
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description="Remote UI control for Sailfish OS SFDK emulator")
+    p.add_argument(
+        "--headless",
+        action="store_true",
+        help="Control VirtualBox emulator in headless mode (or set SFDK_UI_HEADLESS=1)",
+    )
     sub = p.add_subparsers(dest="cmd", required=True)
 
+    sub.add_parser("start-vm", help="Ensure emulator VM is running (headless if --headless)")
+    sub.add_parser("stop-vm", help="Stop emulator VM")
     sub.add_parser("setup", help="Install/start sfdk-ui-inputd virtual touch & keyboard on emulator")
     sub.add_parser("status", help="Show input daemon, geometry, MCE, and app status")
     sub.add_parser("info", help="Print JSON display geometry")
@@ -950,9 +1057,13 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: Optional[List[str]] = None) -> int:
     args = build_parser().parse_args(argv)
-    ui = EmulatorUI()
+    ui = EmulatorUI(headless=True if args.headless else None)
 
-    if args.cmd == "setup":
+    if args.cmd == "start-vm":
+        ui.ensure_running()
+    elif args.cmd == "stop-vm":
+        ui.stop_vm()
+    elif args.cmd == "setup":
         res = ui.setup()
         print(json.dumps(res, indent=2))
     elif args.cmd == "status":

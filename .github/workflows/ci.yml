@@ -25,17 +25,37 @@ env:
 jobs:
   checks:
     name: Version & Spec Checks
+    # Skip CI when pushing release commits (which trigger the Release workflow via tag).
+    if: >-
+      github.event_name != 'push' ||
+      !startsWith(github.event.head_commit.message, 'release: v')
     runs-on: ubuntu-latest
+    outputs:
+      skip_ci: ${{ steps.tag_check.outputs.skip_ci }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Check if commit already has a release tag
+        id: tag_check
+        run: |
+          SKIP_CI="false"
+          if [[ "${{ github.event_name }}" == "push" ]]; then
+            if git ls-remote --tags origin "refs/tags/v*" | awk '{ print $1 }' | grep -qx "${{ github.sha }}"; then
+              SKIP_CI="true"
+              echo "Commit ${{ github.sha }} is tagged for Release; skipping CI jobs."
+            fi
+          fi
+          echo "skip_ci=${SKIP_CI}" >> "${GITHUB_OUTPUT}"
+
       - name: Verify VERSION and RPM spec are in sync
+        if: steps.tag_check.outputs.skip_ci != 'true'
         run: ./scripts/sync-version.sh --check
 
   test:
     name: Unit Tests (i486)
     needs: checks
+    if: success() && needs.checks.outputs.skip_ci != 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -56,6 +76,7 @@ jobs:
   build:
     name: Build RPMs (${{ matrix.arch }})
     needs: checks
+    if: success() && needs.checks.outputs.skip_ci != 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -93,3 +114,35 @@ jobs:
           path: build/${{ matrix.arch }}/RPMS/harbour-libqalculate-*.${{ matrix.arch }}.rpm
           archive: false
           if-no-files-found: error
+
+  ui-test:
+    name: Headless UI Tests (i486)
+    needs:
+      - checks
+      - build
+    if: success() && needs.checks.outputs.skip_ci != 'true'
+    runs-on: ${{ vars.UI_TEST_RUNNER || 'self-hosted' }}
+    timeout-minutes: 25
+    env:
+      LIBQALCULATE_VERSION: ${{ env.LIBQALCULATE_VERSION }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download built i486 RPMs
+        uses: actions/download-artifact@v8
+        with:
+          pattern: harbour-*.i486.rpm
+          path: build/ci-rpms/i486
+          merge-multiple: true
+
+      - name: Run headless emulator UI test suite
+        run: ./scripts/ci-ui-test.sh
+
+      - name: Upload headless UI test artifacts
+        uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ui-test-headless-artifacts
+          path: build/ui-test-headless/
+          if-no-files-found: ignore

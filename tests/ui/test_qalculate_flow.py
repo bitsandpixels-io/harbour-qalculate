@@ -35,7 +35,10 @@ sys.path.insert(0, str(ROOT_DIR / "scripts"))
 from sfdk_ui import APP_BIN, APP_NAME, EmulatorUI  # noqa: E402
 
 CONF_PATH = f"/home/defaultuser/.config/org.qalculate/{APP_NAME}/{APP_NAME}.conf"
-OUT_DIR = ROOT_DIR / "build" / "ui-test"
+_OUT_DIR_ENV = os.environ.get("QALC_UI_OUT_DIR", "").strip()
+OUT_DIR = Path(_OUT_DIR_ENV) if _OUT_DIR_ENV else ROOT_DIR / "build" / "ui-test"
+if not OUT_DIR.is_absolute():
+    OUT_DIR = ROOT_DIR / OUT_DIR
 
 # All coordinates are screenshot pixels (512x1136), used with shot=True.
 KEYPAD_TABS = {"general": (58, 555), "scientific": (176, 555),
@@ -86,9 +89,12 @@ class QalculateUITest(unittest.TestCase):
         OUT_DIR.mkdir(parents=True, exist_ok=True)
         cls.ui = EmulatorUI()
         cls.ui.ensure_running()
+        if os.environ.get("SFDK_UI_AUTO_SETUP", "").lower() in ("1", "true", "yes", "on"):
+            cls.ui.ensure_setup()
         cls.ui.wake()
         if os.environ.get("QALC_INSTALL") == "1":
-            rpms = sorted(glob.glob(str(ROOT_DIR / "dist" / "i486" / "harbour-libqalculate-5.13.2-*.i486.rpm")))
+            lib_ver = os.environ.get("LIBQALCULATE_VERSION", "5.13.2").strip() or "5.13.2"
+            rpms = sorted(glob.glob(str(ROOT_DIR / "dist" / "i486" / f"harbour-libqalculate-{lib_ver}-*.i486.rpm")))
             rpms = [r for r in rpms if "-devel-" not in r]
             rpms += sorted(glob.glob(str(ROOT_DIR / "qalculate-silica" / "RPMS" / "harbour-qalculate-*.i486.rpm")))
             out = cls.ui.install_rpms(rpms)
