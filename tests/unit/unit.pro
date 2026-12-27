@@ -10,7 +10,7 @@ PKGCONFIG += libqalculate
 APP_VERSION = $$cat(../../VERSION, lines)
 isEmpty(APP_VERSION): error("Missing ../../VERSION")
 
-DEFINES += APP_VERSION=\\\"$$APP_VERSION\\\" QALC_VERSION=\\\"5.9.0\\\"
+DEFINES += APP_VERSION=\\\"$$APP_VERSION\\\" QALC_VERSION=\\\"5.13.2\\\"
 INCLUDEPATH += ../../qalculate-silica/src
 
 SOURCES += \

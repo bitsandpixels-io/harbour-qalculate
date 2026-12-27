@@ -8,7 +8,7 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 SFOS_VERSION="${SFOS_VERSION:-5.1.0.11}"
-LIBQALCULATE_VERSION="${LIBQALCULATE_VERSION:-5.9.0}"
+LIBQALCULATE_VERSION="${LIBQALCULATE_VERSION:-5.13.2}"
 SDK_BASE_URL="${SDK_BASE_URL:-https://releases.sailfishos.org/sdk}"
 SDK_ROOT="${SDK_ROOT:-/srv/sailfishos}"
 SDK_CACHE_DIR="${SDK_CACHE_DIR:-${HOME}/.cache/sailfish-sdk}"

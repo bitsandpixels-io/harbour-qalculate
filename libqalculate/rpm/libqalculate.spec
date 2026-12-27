@@ -1,6 +1,6 @@
 Name:       libqalculate
 Summary:    Multi-purpose desktop calculator library
-Version:    5.9.0
+Version:    5.13.2
 Release:    1
 License:    GPLv2+
 URL:        https://github.com/Qalculate/libqalculate
@@ -63,5 +63,8 @@ rm -f %{buildroot}%{_libdir}/*.la
 %{_libdir}/pkgconfig/libqalculate.pc
 
 %changelog
+* Sun Dec 27 2026 Lukasz Tuz <lukasz@bitsandpixels.io> - 5.13.2-1
+- Bump libqalculate to 5.13.2
+
 * Sun Dec 27 2026 Lukasz Tuz <lukasz@bitsandpixels.io> - 5.9.0-1
 - Port libqalculate 5.9.0 for Sailfish OS

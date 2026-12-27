@@ -6,7 +6,7 @@
 
 ---
 
-**qalculate-silica** brings the [Qalculate!](https://qalculate.github.io/) calculation engine (`libqalculate` 5.9.0) to Sailfish OS (`aarch64` / `i486`) with a native Silica QML + C++ interface.
+**qalculate-silica** brings the [Qalculate!](https://qalculate.github.io/) calculation engine (`libqalculate` 5.13.2) to Sailfish OS (`aarch64` / `i486`) with a native Silica QML + C++ interface.
 
 <p align="center">
   <img src="docs/assets/qalculate-silica-demo.webp" alt="qalculate-silica demo" width="280" />
@@ -33,11 +33,11 @@
 
 ### 1. Build and install `libqalculate` into the SDK target
 
-Download the `libqalculate-5.9.0.tar.gz` release tarball into `libqalculate/`, then build and install the RPMs into the target sysroot:
+Download the `libqalculate-5.13.2.tar.gz` release tarball into `libqalculate/`, then build and install the RPMs into the target sysroot:
 
 ```bash
 cd libqalculate
-curl -LO https://github.com/Qalculate/libqalculate/releases/download/v5.9.0/libqalculate-5.9.0.tar.gz
+curl -LO https://github.com/Qalculate/libqalculate/releases/download/v5.13.2/libqalculate-5.13.2.tar.gz
 sfdk -c target=SailfishOS-5.1.0.11-aarch64 build
 sfdk -c target=SailfishOS-5.1.0.11-aarch64 build-shell --maintain sh -c \
   'zypper --non-interactive --no-gpg-checks in -f --allow-unsigned-rpm RPMS/libqalculate-*.aarch64.rpm'
@@ -54,10 +54,10 @@ When switching between architectures (`aarch64` / `i486`), run `make distclean` 
 
 ## Installation on Device (`aarch64`)
 
-Copy both `libqalculate-5.9.0-1.aarch64.rpm` and `qalculate-silica-0.1.0-1.aarch64.rpm` to the device and install with `pkcon`:
+Copy both `libqalculate-5.13.2-1.aarch64.rpm` and `qalculate-silica-0.1.0-1.aarch64.rpm` to the device and install with `pkcon`:
 
 ```bash
-devel-su pkcon install-local libqalculate-5.9.0-1.aarch64.rpm qalculate-silica-0.1.0-1.aarch64.rpm
+devel-su pkcon install-local libqalculate-5.13.2-1.aarch64.rpm qalculate-silica-0.1.0-1.aarch64.rpm
 ```
 
 ## Automated Unit & Emulator UI Tests

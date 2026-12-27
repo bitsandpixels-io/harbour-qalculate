@@ -88,7 +88,7 @@ class QalculateUITest(unittest.TestCase):
         cls.ui.ensure_running()
         cls.ui.wake()
         if os.environ.get("QALC_INSTALL") == "1":
-            rpms = sorted(glob.glob(str(ROOT_DIR / "dist" / "i486" / "libqalculate-5.9.0-*.i486.rpm")))
+            rpms = sorted(glob.glob(str(ROOT_DIR / "dist" / "i486" / "libqalculate-5.13.2-*.i486.rpm")))
             rpms = [r for r in rpms if "-devel-" not in r]
             rpms += sorted(glob.glob(str(ROOT_DIR / "qalculate-silica" / "RPMS" / "*.i486.rpm")))
             out = cls.ui.install_rpms(rpms)
@@ -192,7 +192,7 @@ class QalculateUITest(unittest.TestCase):
     # ---------------------------------------------------------------- tests
     def test_00_installed(self):
         out = self.ui.run_remote("rpm -q libqalculate qalculate-silica", "root")
-        self.assertIn("libqalculate-5.9.0", out)
+        self.assertIn("libqalculate-5.13.2", out)
         self.assertIn("qalculate-silica-", out)
         out = self.ui.run_remote("ls /usr/share/qalculate-silica/qalculate/units.xml "
                                  "/usr/share/applications/qalculate-silica.desktop "

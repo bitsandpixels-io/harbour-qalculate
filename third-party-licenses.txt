@@ -17,12 +17,12 @@ to build and run `libqalculate` and `qalculate-silica` on Sailfish OS 5.1.0.11.
 1. Ported & Bundled Calculation Engine
 --------------------------------------------------------------------------------
 
-1.1. libqalculate (v5.9.0)
+1.1. libqalculate (v5.13.2)
 URL: https://github.com/Qalculate/libqalculate
 Copyright: Hanna Knutsson <hanna.knutsson@protonmail.com> and contributors
 License: GNU General Public License v2.0 or later (GPLv2+)
 
-Built from the official v5.9.0 source tarball with:
+Built from the official v5.13.2 source tarball with:
   --disable-static --without-icu --disable-nls --disable-insecure --without-gnuplot-call
 
 At runtime, `qalculate-silica` also bundles a copy of libqalculate's XML
@@ -40,7 +40,7 @@ accessible inside Sailjail. These data files are part of `libqalculate`
  Everyone is permitted to copy and distribute verbatim copies
  of this license document, but changing it is not allowed.
 
-See the COPYING file in the libqalculate v5.9.0 source distribution or
+See the COPYING file in the libqalculate v5.13.2 source distribution or
 <https://www.gnu.org/licenses/old-licenses/gpl-2.0.html> for the full text.
 
 --------------------------------------------------------------------------------
