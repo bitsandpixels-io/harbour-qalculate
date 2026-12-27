@@ -339,6 +339,30 @@ private slots:
         qunsetenv("all_proxy");
         qunsetenv("https_proxy");
     }
+
+    void keypadSplitPersistence()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString cfg = makeConfigPath(dir);
+
+        {
+            CalculatorEngine engine(cfg);
+            QCOMPARE(engine.keypadSplit(), 0.45);
+
+            engine.setKeypadSplit(0.10);
+            QCOMPARE(engine.keypadSplit(), 0.30);
+
+            engine.setKeypadSplit(0.95);
+            QCOMPARE(engine.keypadSplit(), 0.65);
+
+            engine.setKeypadSplit(0.52);
+            QCOMPARE(engine.keypadSplit(), 0.52);
+        }
+
+        CalculatorEngine reloaded(cfg);
+        QCOMPARE(reloaded.keypadSplit(), 0.52);
+    }
 };
 
 QTEST_MAIN(TestCalculatorEngine)

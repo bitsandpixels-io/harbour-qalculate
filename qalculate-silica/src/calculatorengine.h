@@ -6,6 +6,7 @@
 #include <QSettings>
 #include <QString>
 #include <QStringList>
+#include <QTimer>
 #include <QVariantList>
 #include <QVariantMap>
 
@@ -33,6 +34,7 @@ class CalculatorEngine : public QObject
     Q_PROPERTY(int outputBase READ outputBase WRITE setOutputBase NOTIFY outputBaseChanged)
     Q_PROPERTY(int progBase READ progBase WRITE setProgBase NOTIFY progBaseChanged)
     Q_PROPERTY(bool keyboardInput READ keyboardInput WRITE setKeyboardInput NOTIFY keyboardInputChanged)
+    Q_PROPERTY(double keypadSplit READ keypadSplit WRITE setKeypadSplit NOTIFY keypadSplitChanged)
     Q_PROPERTY(QVariantList history READ history NOTIFY historyChanged)
     Q_PROPERTY(QString lastExpression READ lastExpression NOTIFY lastChanged)
     Q_PROPERTY(QString lastResult READ lastResult NOTIFY lastChanged)
@@ -54,6 +56,7 @@ public:
     int outputBase() const { return m_outputBase; }
     int progBase() const { return m_progBase; }
     bool keyboardInput() const { return m_keyboardInput; }
+    double keypadSplit() const { return m_keypadSplit; }
     QVariantList history() const { return m_history; }
     QString lastExpression() const { return m_lastExpression; }
     QString lastResult() const { return m_lastResult; }
@@ -71,6 +74,7 @@ public:
     void setOutputBase(int v);
     void setProgBase(int v);
     void setKeyboardInput(bool v);
+    void setKeypadSplit(double v);
 
     // Evaluates and records into history. Returns {ok, result, parsed, error, warnings}
     Q_INVOKABLE QVariantMap evaluate(const QString &expression);
@@ -100,6 +104,7 @@ signals:
     void outputBaseChanged();
     void progBaseChanged();
     void keyboardInputChanged();
+    void keypadSplitChanged();
     void historyChanged();
     void lastChanged();
     void busyChanged();
@@ -133,6 +138,8 @@ private:
     int m_outputBase;
     int m_progBase;
     bool m_keyboardInput;
+    double m_keypadSplit;
+    QTimer m_splitSaveTimer;
     bool m_busy;
     QVariantList m_history;
     QString m_lastExpression;

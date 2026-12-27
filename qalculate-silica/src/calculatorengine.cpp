@@ -18,12 +18,18 @@
 
 static const int MaxHistory = 200;
 
+static double clampKeypadSplit(double v)
+{
+    return std::max(0.30, std::min(v, 0.65));
+}
+
 CalculatorEngine::CalculatorEngine(const QString &configFile, QObject *parent)
     : QObject(parent)
     , m_calc(nullptr)
     , m_settings(configFile.isEmpty() ? QSettings() : QSettings(configFile, QSettings::IniFormat))
     , m_netManager(this)
     , m_ratesWatcher(nullptr)
+    , m_splitSaveTimer(this)
     , m_busy(false)
 {
     m_keypad = m_settings.value("keypad", 0).toInt();
@@ -35,6 +41,14 @@ CalculatorEngine::CalculatorEngine(const QString &configFile, QObject *parent)
     m_outputBase = m_settings.value("outputBase", 10).toInt();
     m_progBase = m_settings.value("progBase", 10).toInt();
     m_keyboardInput = m_settings.value("keyboardInput", false).toBool();
+    bool splitOk = false;
+    double savedSplit = m_settings.value("keypadSplit", 0.45).toDouble(&splitOk);
+    m_keypadSplit = clampKeypadSplit(splitOk ? savedSplit : 0.45);
+
+    m_splitSaveTimer.setSingleShot(true);
+    connect(&m_splitSaveTimer, &QTimer::timeout, this, [this]() {
+        m_settings.sync();
+    });
 
     connect(&m_netManager, &QNetworkConfigurationManager::onlineStateChanged,
             this, [this](bool) { emit onlineChanged(); });
@@ -69,6 +83,10 @@ CalculatorEngine::CalculatorEngine(const QString &configFile, QObject *parent)
 
 CalculatorEngine::~CalculatorEngine()
 {
+    if (m_splitSaveTimer.isActive()) {
+        m_splitSaveTimer.stop();
+        m_settings.sync();
+    }
     if (m_ratesWatcher) {
         if (m_ratesWatcher->isRunning())
             m_ratesWatcher->waitForFinished();
@@ -114,6 +132,17 @@ void CalculatorEngine::setPrecision(int v)
     m_settings.setValue("precision", v);
     m_settings.sync();
     emit precisionChanged();
+}
+
+void CalculatorEngine::setKeypadSplit(double v)
+{
+    v = std::round(clampKeypadSplit(v) * 100.0) / 100.0;
+    if (std::abs(m_keypadSplit - v) < 1e-4)
+        return;
+    m_keypadSplit = v;
+    emit keypadSplitChanged();
+    m_settings.setValue("keypadSplit", m_keypadSplit);
+    m_splitSaveTimer.start(150);
 }
 
 CalculatorEngine::RunResult CalculatorEngine::run(const QString &expression, int timeoutMs,

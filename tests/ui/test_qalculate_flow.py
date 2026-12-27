@@ -140,13 +140,13 @@ class UILayout:
         self.main_kb_clear = (self.w - 1.5 * sm, toolbar_y)
         self.main_kb_eval = (self.w - 0.5 * sm, toolbar_y)
 
-        # PullDownMenu (5 items on MainPage); top offset = cutoutTop + topMargin(sm)
+        # PullDownMenu (6 items on MainPage); top offset = cutoutTop + topMargin(sm)
         menu_item_h = sm if size_cat >= 2 else xs
         cutout_top = 0.0 if is_landscape else theme.get("cutoutTop", 0.0)
         menu_start_y = cutout_top + sm + 0.5 * menu_item_h
         self.pulley = {
             name: (self.w * 0.5, menu_start_y + i * menu_item_h)
-            for i, name in enumerate(("about", "settings", "history", "bases", "units"))
+            for i, name in enumerate(("about", "settings", "resize", "history", "bases", "units"))
         }
         self.pulley_swipe = (ops_w * 0.5, sm * 0.68, ops_w * 0.5, min(self.h * 0.85, sm * 0.68 + self.h * 0.50))
         # Swipe wide across empty lower body (0.08*W -> 0.90*W at 0.80*H) to reliably pop PageStack
@@ -610,6 +610,36 @@ class QalculateUITest(unittest.TestCase):
         self.keys("4+5=")
         time.sleep(0.8)
         self.assertEqual(self.last_result(), "9")
+        self.assert_alive(pid)
+
+    def test_85_resize_keypad(self):
+        pid = self.pid()
+        shot_before = self.shot("85-split-default")
+        self.open_menu("resize")
+        shot_overlay = self.shot("86-resize-overlay")
+        self.assertNotEqual(shot_before.read_bytes(), shot_overlay.read_bytes())
+
+        # Drag slider in resizeCard (top-anchored at y = itemSizeSmall)
+        sm = self.layout.t["itemSizeSmall"]
+        xs = self.layout.t["itemSizeExtraSmall"]
+        pad_l = self.layout.t["paddingLarge"]
+        margin = self.layout.t["horizontalPageMargin"]
+        card_w = min(self.layout.w - 2 * margin, self.layout.w * 0.8)
+        card_cx = (margin + card_w * 0.5) if (self.layout.w > self.layout.h) else (self.layout.w * 0.5)
+        slider_y = sm + pad_l + sm * 2.15
+        self.ui.swipe(card_cx - card_w * 0.28, slider_y,
+                      card_cx + card_w * 0.28, slider_y, duration_ms=350)
+        time.sleep(0.5)
+        shot_resized = self.shot("87-resize-adjusted")
+        split_val = float(self.read_conf().get("keypadSplit", "0.45"))
+        self.assertGreater(split_val, 0.48)
+        self.assertNotEqual(shot_overlay.read_bytes(), shot_resized.read_bytes())
+
+        # Tap Reset (45%) and Done at the bottom row of resizeCard
+        btn_y = sm + pad_l + sm * 2.75 + 0.5 * xs
+        self.tap((card_cx - card_w * 0.25, btn_y), wait=0.4)  # Reset (45%)
+        self.assertAlmostEqual(float(self.read_conf().get("keypadSplit", "0")), 0.45, places=2)
+        self.tap((card_cx + card_w * 0.25, btn_y), wait=0.4)  # Done
         self.assert_alive(pid)
 
     def test_90_offline_no_internet(self):
