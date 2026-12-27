@@ -73,6 +73,18 @@ The `scripts/` and `tests/ui/` directories also provide an automated virtual tou
 QALC_INSTALL=1 ./scripts/sfdk-test-ui.sh
 ```
 
+## Versioning & Releases
+
+The single source of truth for the application version is [`VERSION`](VERSION). `qmake` reads `VERSION` directly into `APP_VERSION`, and helper scripts keep the RPM spec in sync:
+
+```bash
+# Verify VERSION and qalculate-silica/rpm/qalculate-silica.spec are synchronized
+./scripts/sync-version.sh --check
+
+# Bump version (major | minor | patch | X.Y.Z), update spec %changelog, commit and tag
+./scripts/bump-version.sh patch -m "Bug fixes"
+```
+
 ## License
 
 Original source code, QML UI, packaging scripts, and test scripts in this repository are licensed under the **MIT License** (see [LICENSE](LICENSE)).

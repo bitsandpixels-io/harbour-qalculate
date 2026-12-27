@@ -34,6 +34,7 @@ class CalculatorEngine : public QObject
     Q_PROPERTY(QVariantList history READ history NOTIFY historyChanged)
     Q_PROPERTY(QString lastExpression READ lastExpression NOTIFY lastChanged)
     Q_PROPERTY(QString lastResult READ lastResult NOTIFY lastChanged)
+    Q_PROPERTY(QString appVersion READ appVersion CONSTANT)
     Q_PROPERTY(QString version READ version CONSTANT)
     Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
 
@@ -53,6 +54,7 @@ public:
     QVariantList history() const { return m_history; }
     QString lastExpression() const { return m_lastExpression; }
     QString lastResult() const { return m_lastResult; }
+    QString appVersion() const;
     QString version() const;
     bool busy() const { return m_busy; }
 

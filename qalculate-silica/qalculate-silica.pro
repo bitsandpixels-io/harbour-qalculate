@@ -19,4 +19,8 @@ DISTFILES += qml/qalculate-silica.qml \
 
 SAILFISHAPP_ICONS = 86x86 108x108 128x128 172x172
 
-DEFINES += QALC_VERSION=\\\"5.9.0\\\"
+APP_VERSION = $$cat(../VERSION, lines)
+isEmpty(APP_VERSION): error("Missing ../VERSION")
+VERSION = $$APP_VERSION
+
+DEFINES += APP_VERSION=\\\"$$APP_VERSION\\\" QALC_VERSION=\\\"5.9.0\\\"

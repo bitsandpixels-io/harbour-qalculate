@@ -43,3 +43,7 @@ desktop-file-install --delete-original \
 %{_datadir}/%{name}
 %{_datadir}/applications/%{name}.desktop
 %{_datadir}/icons/hicolor/*/apps/%{name}.png
+
+%changelog
+* Sun Dec 27 2026 Lukasz Tuz <lukasz@bitsandpixels.io> - 0.1.0-1
+- Initial Sailfish OS release with selectable keypads, unit conversion, and number base calculator

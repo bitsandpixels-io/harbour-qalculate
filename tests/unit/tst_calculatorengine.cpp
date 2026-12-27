@@ -25,6 +25,8 @@ private slots:
         QVariantMap res = engine.evaluate(QStringLiteral("2 + 3 * 4"));
         QVERIFY(res["ok"].toBool());
         QCOMPARE(res["result"].toString(), QStringLiteral("14"));
+        QCOMPARE(engine.appVersion(), QStringLiteral(APP_VERSION));
+        QCOMPARE(engine.version(), QStringLiteral(QALC_VERSION));
         QCOMPARE(engine.lastExpression(), QStringLiteral("2 + 3 * 4"));
         QCOMPARE(engine.lastResult(), QStringLiteral("14"));
 

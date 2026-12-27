@@ -14,6 +14,7 @@ int main(int argc, char *argv[])
     QGuiApplication *app = SailfishApp::application(argc, argv);
     app->setOrganizationName(QStringLiteral("org.qalculate"));
     app->setApplicationName(QStringLiteral("qalculate-silica"));
+    app->setApplicationVersion(QStringLiteral(APP_VERSION));
 
     // Resolve the Sailjail-persisted config path before redirecting XDG dirs
     // for libqalculate's own user definitions and exchange rates.

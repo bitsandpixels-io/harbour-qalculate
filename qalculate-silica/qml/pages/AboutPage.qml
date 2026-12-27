@@ -12,7 +12,7 @@ Page {
             PageHeader { title: qsTr("About") }
             Label {
                 x: Theme.horizontalPageMargin; width: parent.width - 2 * x
-                text: "Qalculate for Sailfish OS"
+                text: "Qalculate for Sailfish OS " + Engine.appVersion
                 font.pixelSize: Theme.fontSizeLarge; color: Theme.highlightColor
             }
             Label {

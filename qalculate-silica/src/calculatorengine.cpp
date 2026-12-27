@@ -57,6 +57,11 @@ CalculatorEngine::~CalculatorEngine()
     delete m_calc;
 }
 
+QString CalculatorEngine::appVersion() const
+{
+    return QStringLiteral(APP_VERSION);
+}
+
 QString CalculatorEngine::version() const
 {
     return QStringLiteral(QALC_VERSION);
