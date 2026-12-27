@@ -92,6 +92,15 @@ Page {
             Item {
                 width: parent.width
                 height: Theme.itemSizeLarge
+                MouseArea {
+                    anchors.fill: parent
+                    enabled: Engine.keyboardInput
+                    onPressed: {
+                        mouse.accepted = false
+                        input.forceActiveFocus()
+                        Qt.inputMethod.show()
+                    }
+                }
                 TextInput {
                     id: input
                     anchors { left: parent.left; right: parent.right; margins: Theme.horizontalPageMargin; verticalCenter: parent.verticalCenter }
@@ -104,14 +113,41 @@ Page {
                         SequentialAnimation on opacity { loops: Animation.Infinite
                             NumberAnimation { to: 0; duration: 500 } NumberAnimation { to: 1; duration: 500 } } }
                     inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
-                    EnterKey.onClicked: page.calculate()
-                    onTextChanged: previewTimer.restart()
+                    onAccepted: page.calculate()
+                    Keys.onReturnPressed: { page.calculate(); event.accepted = true }
+                    Keys.onEnterPressed: { page.calculate(); event.accepted = true }
                     Component.onCompleted: forceActiveFocus()
-                    onActiveFocusChanged: if (!activeFocus && !Engine.keyboardInput && page.status === PageStatus.Active) forceActiveFocus()
+                    onActiveFocusChanged: {
+                        if (activeFocus && Engine.keyboardInput && page.status === PageStatus.Active) {
+                            Qt.inputMethod.show()
+                        } else if (!activeFocus && !Engine.keyboardInput && page.status === PageStatus.Active) {
+                            forceActiveFocus()
+                        }
+                    }
                     Connections {
                         target: page
-                        onStatusChanged: if (page.status === PageStatus.Active) input.forceActiveFocus()
+                        onStatusChanged: {
+                            if (page.status === PageStatus.Active) {
+                                input.forceActiveFocus()
+                                if (Engine.keyboardInput) Qt.inputMethod.show()
+                            } else if (Engine.keyboardInput) {
+                                Qt.inputMethod.hide()
+                            }
+                        }
                     }
+                    Connections {
+                        target: Engine
+                        onKeyboardInputChanged: {
+                            if (Engine.keyboardInput && page.status === PageStatus.Active) {
+                                input.forceActiveFocus()
+                                Qt.inputMethod.show()
+                            } else if (!Engine.keyboardInput) {
+                                Qt.inputMethod.hide()
+                                if (page.status === PageStatus.Active) input.forceActiveFocus()
+                            }
+                        }
+                    }
+                    onTextChanged: previewTimer.restart()
                     Label {
                         anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                         visible: input.text === ""
@@ -149,14 +185,14 @@ Page {
                 }
             }
 
-            // Cursor navigation row
+            // Cursor navigation row (+ quick Clear / Eval when keypad is hidden)
             Row {
                 width: parent.width
                 height: Theme.itemSizeExtraSmall
                 Label {
                     id: notice
                     function show() { opacity = 1; hide.restart() }
-                    width: parent.width - 2 * Theme.itemSizeSmall
+                    width: parent.width - (Engine.keyboardInput ? 4 : 2) * Theme.itemSizeSmall
                     height: parent.height
                     verticalAlignment: Text.AlignVCenter
                     leftPadding: Theme.horizontalPageMargin
@@ -177,10 +213,33 @@ Page {
                     icon.source: "image://theme/icon-m-right"
                     onClicked: if (input.cursorPosition < input.text.length) input.cursorPosition += 1
                 }
+                IconButton {
+                    visible: Engine.keyboardInput
+                    width: Theme.itemSizeSmall; height: parent.height
+                    icon.source: "image://theme/icon-m-clear"
+                    onClicked: page.act("clear")
+                }
+                BackgroundItem {
+                    visible: Engine.keyboardInput
+                    width: Theme.itemSizeSmall; height: parent.height
+                    onClicked: page.calculate()
+                    Rectangle {
+                        anchors { fill: parent; margins: Theme.paddingSmall / 2 }
+                        radius: Theme.paddingSmall
+                        color: Theme.rgba(Theme.highlightBackgroundColor, 0.5)
+                    }
+                    Label {
+                        anchors.centerIn: parent
+                        text: "="
+                        color: Theme.highlightColor
+                        font.pixelSize: Theme.fontSizeLarge
+                    }
+                }
             }
         }
 
         Keypad {
+            visible: !Engine.keyboardInput
             anchors { left: parent.left; right: parent.right; bottom: parent.bottom; bottomMargin: Theme.paddingMedium }
             onInsertRequested: page.insert(text)
             onActionRequested: page.act(action)

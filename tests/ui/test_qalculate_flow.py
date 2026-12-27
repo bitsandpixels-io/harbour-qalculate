@@ -10,7 +10,9 @@ Stages covered (mirrors the implementation phases):
   2. Keypad selector and Scientific / Programming / Algebra keypads
   3. Unit converter page
   4. Number base converter page
-  5. No crashes / QML errors in the journal
+  5. History, About, and all Settings options (angle unit, precision, format,
+     fractions, approximation, output base, and on-screen keyboard mode)
+  6. No crashes / QML errors in the journal
 
 Usage:
   ./scripts/sfdk-test-ui.sh --setup        # first run (installs input daemon)
@@ -46,15 +48,28 @@ NUM = {
     "0": (64, 1097), ".": (193, 1097), "=": (322, 1097), "+": (451, 1097),
     "(": (64, 857), ")": (193, 857), "back": (322, 857), "C": (451, 857),
 }
-# Function-block keys per keypad (row y, columns by count)
 PULLEY = {"about": (258, 123), "settings": (258, 176), "history": (258, 229),
           "bases": (258, 282), "units": (258, 335)}
 BACK_SWIPE = (75, 550, 375, 550)
 
+# SettingsPage controls (512x1136)
+SET_ANGLE_Y = 114
+SET_PRECISION_Y = 204
+SET_FORMAT_Y = 284
+SET_FRACTIONS_Y = 344
+SET_APPROX_Y = 404
+SET_BASE_Y = 462
+SET_KEYBOARD_SWITCH = (200, 535)
+
+# MainPage controls when Engine.keyboardInput is true (cursor row: <, >, Clear, =)
+MAIN_INPUT_AREA = (350, 100)
+MAIN_KB_CLEAR = (430, 290)
+MAIN_KB_EVAL = (485, 290)
+
 
 def fn_key(keypad: str, row: int, col: int, cols: int) -> tuple:
-    """Position of a key in the function block (rows start at y=749, 40px apart... see Keypad.qml)."""
-    ys = [606, 654, 702, 750, 798]  # function block rows (fixed 5-row block)
+    """Position of a key in the fixed 5-row function block."""
+    ys = [606, 654, 702, 750, 798]
     w = 512 / cols
     return (int(w * col + w / 2), ys[row])
 
@@ -77,7 +92,6 @@ class QalculateUITest(unittest.TestCase):
             out = cls.ui.install_rpms(rpms)
             print(out)
         cls.ui.run_remote(f"rm -f {CONF_PATH}")
-        cls.ui.run_remote("true")
         cls.t0 = cls.ui.run_remote("date '+%Y-%m-%d %H:%M:%S'", "root").strip()
         cls.launch()
 
@@ -112,19 +126,27 @@ class QalculateUITest(unittest.TestCase):
     def pid(self) -> str:
         return self.ui.run_remote(f"pgrep -f '^{APP_BIN}' | head -1 || true").strip()
 
-    def history(self) -> List[Dict]:
+    def read_conf(self) -> Dict[str, str]:
         raw = self.ui.run_remote(f"cat {CONF_PATH} 2>/dev/null || true")
-        m = re.search(r"^history=(.*)$", raw, flags=re.M)
-        if not m:
+        out: Dict[str, str] = {}
+        for line in raw.splitlines():
+            if "=" in line and not line.startswith("["):
+                k, v = line.split("=", 1)
+                out[k.strip()] = v.strip()
+        return out
+
+    def history(self) -> List[Dict]:
+        val = self.read_conf().get("history", "")
+        if not val:
             return []
-        val = m.group(1).strip()
         if val.startswith('"@ByteArray(') or val.startswith("@ByteArray("):
             val = val[val.index("(") + 1: val.rindex(")")]
         val = val.strip('"').replace('\\"', '"').replace("\\\\", "\\")
-        # QSettings escapes non-ASCII UTF-8 bytes in @ByteArray(...) as \xHH
+
         def _decode_hex_runs(match: re.Match) -> str:
             raw_bytes = bytes(int(h, 16) for h in re.findall(r"\\x([0-9a-fA-F]{2})", match.group(0)))
             return raw_bytes.decode("utf-8", errors="replace")
+
         val = re.sub(r"(?:\\x[0-9a-fA-F]{2})+", _decode_hex_runs, val)
         try:
             return json.loads(val)
@@ -143,7 +165,11 @@ class QalculateUITest(unittest.TestCase):
     def go_back(self):
         x1, y1, x2, y2 = BACK_SWIPE
         self.ui.swipe(x1, y1, x2, y2, duration_ms=300, shot=True)
-        time.sleep(1.0)
+        time.sleep(1.2)
+
+    def pick_combo(self, combo_y: int, item_index: int):
+        self.tap((256, combo_y), wait=0.6)
+        self.tap((256, combo_y + 60 + item_index * 58), wait=0.5)
 
     def clear(self):
         self.tap(NUM["C"])
@@ -169,10 +195,20 @@ class QalculateUITest(unittest.TestCase):
                  ("(1+2)×(3+4)", "21")]
         for expr, expected in cases:
             self.clear()
-            expr_keys = expr.replace("-", "−")
-            self.keys(expr_keys)
+            self.keys(expr.replace("-", "−"))
             self.tap(NUM["="], wait=0.8)
             self.assertEqual(self.last_result(), expected, f"{expr}")
+        # Verify ans key and backspace key
+        self.clear()
+        self.tap(fn_key("general", 1, 3, 4))  # ans (21)
+        self.keys("+99=")
+        time.sleep(0.6)
+        self.assertEqual(self.last_result(), "120")
+        self.clear()
+        self.keys("123")
+        self.tap(NUM["back"])
+        self.tap(NUM["="], wait=0.6)
+        self.assertEqual(self.last_result(), "12")
         self.shot("10-basic")
         self.assert_alive(pid)
 
@@ -184,12 +220,17 @@ class QalculateUITest(unittest.TestCase):
         self.tap(fn_key("scientific", 0, 0, 5))   # sin(
         self.keys("30)=")
         time.sleep(0.8)
-        self.assertEqual(self.last_result(), "0.5")  # degrees by default
+        self.assertEqual(self.last_result(), "0.5")
         self.clear()
         self.tap(fn_key("scientific", 4, 0, 5))   # sqrt(
         self.keys("81)=")
         time.sleep(0.8)
         self.assertEqual(self.last_result(), "9")
+        self.clear()
+        self.keys("5")
+        self.tap(fn_key("scientific", 2, 3, 5))   # n!
+        self.tap(NUM["="], wait=0.8)
+        self.assertEqual(self.last_result(), "120")
         self.assert_alive(pid)
 
     def test_30_programming_keypad(self):
@@ -229,7 +270,7 @@ class QalculateUITest(unittest.TestCase):
         self.open_menu("units")
         shot_before = self.shot("50-units")
         self.assertGreater(shot_before.stat().st_size, 20000)
-        # Swap From/To units and verify UI changes and stays responsive
+        # Swap From/To units and verify UI updates
         self.tap((256, 336), wait=0.6)
         shot_after = self.shot("51-units-swapped")
         self.assertNotEqual(shot_before.read_bytes(), shot_after.read_bytes())
@@ -240,7 +281,7 @@ class QalculateUITest(unittest.TestCase):
         pid = self.pid()
         self.open_menu("bases")
         shot_before = self.shot("60-bases-empty")
-        # Focus value field (y=165 in 512x1136) and enter 255 to verify live base conversions
+        # Focus value field and enter 255 to verify live base conversions
         self.tap((256, 165), wait=0.5)
         self.ui.text("255")
         time.sleep(0.8)
@@ -249,14 +290,116 @@ class QalculateUITest(unittest.TestCase):
         self.assert_alive(pid)
         self.go_back()
 
-    def test_70_history_and_settings(self):
+    def test_70_history_and_about(self):
         pid = self.pid()
         self.open_menu("history")
         self.shot("70-history")
+        # Tap top history entry to recall it onto MainPage
+        self.tap((256, 130), wait=1.0)
+        self.open_menu("about")
+        self.shot("72-about")
         self.go_back()
+        self.assert_alive(pid)
+
+    def test_75_settings_options(self):
+        pid = self.pid()
         self.open_menu("settings")
         self.shot("71-settings")
+
+        # 1. Angle unit -> Radians (1)
+        self.pick_combo(SET_ANGLE_Y, 1)
+        self.assertEqual(self.read_conf().get("angleUnit"), "1")
+
+        # 2. Precision slider -> swipe right to increase from 16
+        self.ui.swipe(135, SET_PRECISION_Y, 310, SET_PRECISION_Y, duration_ms=300, shot=True)
+        time.sleep(0.6)
+        prec = int(self.read_conf().get("precision", "16"))
+        self.assertGreater(prec, 20)
+
+        # 3. Number format -> Scientific (1)
+        self.pick_combo(SET_FORMAT_Y, 1)
+        self.assertEqual(self.read_conf().get("notation"), "1")
+
+        # 4. Fractions -> Fraction (2)
+        self.pick_combo(SET_FRACTIONS_Y, 2)
+        self.assertEqual(self.read_conf().get("fractions"), "2")
+
+        # 5. Approximation -> Exact (0)
+        self.pick_combo(SET_APPROX_Y, 0)
+        self.assertEqual(self.read_conf().get("approximation"), "0")
+
+        # 6. Output base -> Hexadecimal (16, index 3)
+        self.pick_combo(SET_BASE_Y, 3)
+        self.assertEqual(self.read_conf().get("outputBase"), "16")
+
+        self.shot("75-settings-modified")
         self.go_back()
+
+        # Verify modified settings affect MainPage evaluation:
+        # 255 in Hexadecimal outputBase=16 -> 0xFF
+        self.clear()
+        self.keys("255=")
+        time.sleep(0.8)
+        self.assertEqual(self.last_result(), "0xFF")
+
+        # Restore defaults via SettingsPage so subsequent tests run with standard settings
+        self.open_menu("settings")
+        self.pick_combo(SET_ANGLE_Y, 0)       # Degrees
+        self.ui.swipe(310, SET_PRECISION_Y, 135, SET_PRECISION_Y, duration_ms=300, shot=True)
+        time.sleep(0.4)
+        self.pick_combo(SET_FORMAT_Y, 0)      # Automatic
+        self.pick_combo(SET_FRACTIONS_Y, 0)   # Decimal
+        self.pick_combo(SET_APPROX_Y, 1)      # Try exact
+        self.pick_combo(SET_BASE_Y, 2)        # Decimal (10)
+        self.assertEqual(self.read_conf().get("angleUnit"), "0")
+        self.assertEqual(self.read_conf().get("outputBase"), "10")
+        self.go_back()
+        self.assert_alive(pid)
+
+    def test_80_onscreen_keyboard(self):
+        pid = self.pid()
+        self.tap(KEYPAD_TABS["general"], wait=0.4)
+        shot_keypad = self.shot("80-keypad-mode")
+
+        # Enable "Use on-screen keyboard" in Settings
+        self.open_menu("settings")
+        self.tap(SET_KEYBOARD_SWITCH, wait=0.6)
+        self.assertEqual(self.read_conf().get("keyboardInput"), "true")
+        self.go_back()
+
+        # Keypad should now be hidden on MainPage
+        shot_kb = self.shot("81-keyboard-mode")
+        self.assertNotEqual(shot_keypad.read_bytes(), shot_kb.read_bytes())
+
+        # Enter expression via keyboard and submit with Enter key
+        self.tap(MAIN_INPUT_AREA, wait=0.4)
+        self.ui.key("ctrl+a")
+        self.ui.key("backspace")
+        self.ui.text("12*12")
+        time.sleep(0.4)
+        self.ui.key("enter")
+        time.sleep(0.8)
+        self.assertEqual(self.last_result(), "144")
+
+        # Use the quick Clear button and quick "=" button in keyboard mode
+        self.tap(MAIN_KB_CLEAR, wait=0.4)
+        self.tap(MAIN_INPUT_AREA, wait=0.3)
+        self.ui.text("9+16")
+        time.sleep(0.4)
+        self.tap(MAIN_KB_EVAL, wait=0.8)
+        self.shot("82-keyboard-evaluated")
+        self.assertEqual(self.last_result(), "25")
+
+        # Disable "Use on-screen keyboard" and verify keypad returns & works
+        self.open_menu("settings")
+        self.tap(SET_KEYBOARD_SWITCH, wait=0.6)
+        self.assertEqual(self.read_conf().get("keyboardInput"), "false")
+        self.go_back()
+
+        self.clear()
+        self.keys("4+5=")
+        time.sleep(0.8)
+        self.assertEqual(self.last_result(), "9")
         self.assert_alive(pid)
 
     def test_99_no_crashes_or_qml_errors(self):

@@ -55,9 +55,15 @@ Copy both `libqalculate-5.9.0-1.aarch64.rpm` and `qalculate-silica-0.1.0-1.aarch
 devel-su pkcon install-local libqalculate-5.9.0-1.aarch64.rpm qalculate-silica-0.1.0-1.aarch64.rpm
 ```
 
-## Automated Emulator UI Tests
+## Automated Unit & Emulator UI Tests
 
-The `scripts/` and `tests/ui/` directories provide an automated virtual touch/keyboard UI test suite for the SFDK emulator (reusing the `sfdk_ui` harness from `harbour-spinfish`). Build `libqalculate` and `qalculate-silica` for `SailfishOS-5.1.0.11-i486`, then run:
+Run the C++ QtTest unit test suite inside the `i486` SDK target:
+
+```bash
+./scripts/sfdk-test-unit.sh
+```
+
+The `scripts/` and `tests/ui/` directories also provide an automated virtual touch/keyboard E2E UI test suite for the SFDK emulator (reusing the `sfdk_ui` harness from `harbour-spinfish`). Build `libqalculate` and `qalculate-silica` for `SailfishOS-5.1.0.11-i486`, then run:
 
 ```bash
 # First run: install the sfdk-ui-inputd virtual input daemon on the emulator

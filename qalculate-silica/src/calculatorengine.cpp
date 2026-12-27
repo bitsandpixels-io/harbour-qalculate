@@ -96,7 +96,7 @@ CalculatorEngine::RunResult CalculatorEngine::run(const QString &expression, int
                                                   bool unicode, bool formatForBase, bool mixedUnits)
 {
     RunResult r;
-    EvaluationOptions eo;
+    EvaluationOptions eo = default_user_evaluation_options;
     eo.parse_options.base = inputBase;
     if (!mixedUnits)
         eo.mixed_units_conversion = MIXED_UNITS_CONVERSION_NONE;
@@ -111,7 +111,8 @@ CalculatorEngine::RunResult CalculatorEngine::run(const QString &expression, int
     default: eo.approximation = APPROXIMATION_TRY_EXACT; break;
     }
 
-    PrintOptions po;
+    PrintOptions po = default_print_options;
+    po.interval_display = INTERVAL_DISPLAY_SIGNIFICANT_DIGITS;
     po.base = outputBase;
     po.base_display = (outputBase != 10 && !formatForBase) ? BASE_DISPLAY_NORMAL : BASE_DISPLAY_NONE;
     po.use_unicode_signs = unicode;

@@ -23,6 +23,9 @@ This package contains the calculation library and the qalc CLI.
 %package devel
 Summary: Development files for %{name}
 Requires: %{name} = %{version}-%{release}
+Requires: gmp-devel
+Requires: mpfr-devel
+Requires: libxml2-devel
 
 %description devel
 Headers and pkg-config file for libqalculate.

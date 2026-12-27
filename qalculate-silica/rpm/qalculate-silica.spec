@@ -24,6 +24,7 @@ bin/oct/dec/hex number base converter.
 %setup -q -n %{name}-%{version}
 
 %build
+rm -f Makefile *.o moc_* qrc_* qalculate-silica
 %qmake5
 %make_build
 
