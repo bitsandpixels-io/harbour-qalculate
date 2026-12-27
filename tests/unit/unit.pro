@@ -2,7 +2,7 @@ TEMPLATE = app
 TARGET = tst_calculatorengine
 CONFIG += link_pkgconfig c++17 console
 CONFIG -= app_bundle
-QT += core concurrent testlib
+QT += core concurrent network testlib
 QT -= gui
 
 PKGCONFIG += libqalculate

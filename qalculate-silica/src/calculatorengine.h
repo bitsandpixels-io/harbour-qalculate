@@ -1,6 +1,7 @@
 #ifndef CALCULATORENGINE_H
 #define CALCULATORENGINE_H
 
+#include <QNetworkConfigurationManager>
 #include <QObject>
 #include <QSettings>
 #include <QString>
@@ -9,6 +10,7 @@
 #include <QVariantMap>
 
 class Calculator;
+template <typename T> class QFutureWatcher;
 
 /*
  * Thin QML-friendly wrapper around libqalculate.
@@ -37,6 +39,7 @@ class CalculatorEngine : public QObject
     Q_PROPERTY(QString appVersion READ appVersion CONSTANT)
     Q_PROPERTY(QString version READ version CONSTANT)
     Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
+    Q_PROPERTY(bool online READ online NOTIFY onlineChanged)
 
 public:
     explicit CalculatorEngine(const QString &configFile = QString(), QObject *parent = nullptr);
@@ -57,6 +60,7 @@ public:
     QString appVersion() const;
     QString version() const;
     bool busy() const { return m_busy; }
+    bool online() const;
 
     void setKeypad(int v);
     void setAngleUnit(int v);
@@ -99,6 +103,7 @@ signals:
     void historyChanged();
     void lastChanged();
     void busyChanged();
+    void onlineChanged();
     void expressionRequested(const QString &expression);
     void exchangeRatesUpdated(bool ok);
 
@@ -117,6 +122,8 @@ private:
 
     Calculator *m_calc;
     QSettings m_settings;
+    QNetworkConfigurationManager m_netManager;
+    QFutureWatcher<bool> *m_ratesWatcher;
     int m_keypad;
     int m_angleUnit;
     int m_precision;

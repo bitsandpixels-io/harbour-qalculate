@@ -2,7 +2,7 @@ TARGET = qalculate-silica
 
 CONFIG += link_pkgconfig sailfishapp c++17
 PKGCONFIG += libqalculate
-QT += concurrent
+QT += concurrent network
 
 SOURCES += src/main.cpp \
     src/calculatorengine.cpp

@@ -9,7 +9,10 @@
 #include <QFutureWatcher>
 #include <QDateTime>
 #include <QDir>
+#include <QFile>
+#include <QFileInfo>
 #include <QCoreApplication>
+#include <QTimer>
 #include <algorithm>
 #include <set>
 
@@ -19,6 +22,8 @@ CalculatorEngine::CalculatorEngine(const QString &configFile, QObject *parent)
     : QObject(parent)
     , m_calc(nullptr)
     , m_settings(configFile.isEmpty() ? QSettings() : QSettings(configFile, QSettings::IniFormat))
+    , m_netManager(this)
+    , m_ratesWatcher(nullptr)
     , m_busy(false)
 {
     m_keypad = m_settings.value("keypad", 0).toInt();
@@ -31,6 +36,9 @@ CalculatorEngine::CalculatorEngine(const QString &configFile, QObject *parent)
     m_progBase = m_settings.value("progBase", 10).toInt();
     m_keyboardInput = m_settings.value("keyboardInput", false).toBool();
 
+    connect(&m_netManager, &QNetworkConfigurationManager::onlineStateChanged,
+            this, [this](bool) { emit onlineChanged(); });
+
     m_calc = new Calculator();
     m_calc->useDecimalPoint(false);
     m_calc->setPrecision(m_precision);
@@ -38,6 +46,13 @@ CalculatorEngine::CalculatorEngine(const QString &configFile, QObject *parent)
     // definitions next to its QML files. Fall back to the system location.
     const QDir bundled(QCoreApplication::applicationDirPath() + QStringLiteral("/../share/qalculate-silica/qalculate"));
     if (bundled.exists(QStringLiteral("units.xml"))) {
+        // Seed baseline exchange rates into local data dir if none are cached yet
+        // so offline currency conversion still works inside Sailjail.
+        const QString localRates = QString::fromStdString(m_calc->getExchangeRatesFileName(1));
+        if (!localRates.isEmpty() && !QFile::exists(localRates) && bundled.exists(QStringLiteral("eurofxref-daily.xml"))) {
+            QDir().mkpath(QFileInfo(localRates).absolutePath());
+            QFile::copy(bundled.absoluteFilePath(QStringLiteral("eurofxref-daily.xml")), localRates);
+        }
         const char *files[] = { "prefixes.xml", "currencies.xml", "units.xml", "functions.xml",
                                 "datasets.xml", "variables.xml" };
         m_calc->loadExchangeRates();
@@ -54,6 +69,11 @@ CalculatorEngine::CalculatorEngine(const QString &configFile, QObject *parent)
 
 CalculatorEngine::~CalculatorEngine()
 {
+    if (m_ratesWatcher) {
+        if (m_ratesWatcher->isRunning())
+            m_ratesWatcher->waitForFinished();
+        delete m_ratesWatcher;
+    }
     delete m_calc;
 }
 
@@ -302,28 +322,46 @@ QVariantMap CalculatorEngine::convert(const QString &value, const QString &from,
     return out;
 }
 
+bool CalculatorEngine::online() const
+{
+    if (qgetenv("QALC_OFFLINE") == "1")
+        return false;
+    if (!m_netManager.allConfigurations().isEmpty())
+        return m_netManager.isOnline();
+    return m_calc->canFetch();
+}
+
 bool CalculatorEngine::canUpdateRates()
 {
-    return m_calc->canFetch();
+    return m_calc->canFetch() && online();
 }
 
 void CalculatorEngine::updateExchangeRates()
 {
     if (m_busy) return;
+    if (!canUpdateRates()) {
+        QTimer::singleShot(0, this, [this]() { emit exchangeRatesUpdated(false); });
+        return;
+    }
     m_busy = true;
     emit busyChanged();
-    QFutureWatcher<bool> *w = new QFutureWatcher<bool>(this);
-    connect(w, &QFutureWatcher<bool>::finished, this, [this, w]() {
-        bool ok = w->result();
-        w->deleteLater();
+    if (m_ratesWatcher) {
+        m_ratesWatcher->deleteLater();
+        m_ratesWatcher = nullptr;
+    }
+    m_ratesWatcher = new QFutureWatcher<bool>(this);
+    connect(m_ratesWatcher, &QFutureWatcher<bool>::finished, this, [this]() {
+        bool ok = m_ratesWatcher->result();
+        m_ratesWatcher->deleteLater();
+        m_ratesWatcher = nullptr;
+        if (ok)
+            m_calc->loadExchangeRates();
         m_busy = false;
         emit busyChanged();
         emit exchangeRatesUpdated(ok);
     });
-    w->setFuture(QtConcurrent::run([this]() {
-        bool ok = m_calc->fetchExchangeRates(15);
-        if (ok) m_calc->loadExchangeRates();
-        return ok;
+    m_ratesWatcher->setFuture(QtConcurrent::run([this]() {
+        return m_calc->fetchExchangeRates(5);
     }));
 }
 

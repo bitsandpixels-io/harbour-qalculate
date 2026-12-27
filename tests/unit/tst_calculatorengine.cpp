@@ -289,6 +289,56 @@ private slots:
         QVERIFY(engine.evaluate(QStringLiteral("timestamp(today)"))["ok"].toBool());
         QVERIFY(engine.evaluate(QStringLiteral("now to utc"))["result"].toString().endsWith(QStringLiteral("Z\"")));
     }
+
+    void offlineGracefulDegradation()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+
+        // Case 1: Explicit offline environment (QALC_OFFLINE=1)
+        qputenv("QALC_OFFLINE", "1");
+        {
+            CalculatorEngine offline(makeConfigPath(dir));
+            QCOMPARE(offline.online(), false);
+            QCOMPARE(offline.canUpdateRates(), false);
+
+            QSignalSpy rateSpy(&offline, &CalculatorEngine::exchangeRatesUpdated);
+            offline.updateExchangeRates();
+            QTRY_COMPARE_WITH_TIMEOUT(rateSpy.count(), 1, 2000);
+            QCOMPARE(rateSpy.takeFirst().at(0).toBool(), false);
+            QCOMPARE(offline.busy(), false);
+
+            // Every other feature continues working offline
+            QCOMPARE(offline.evaluate(QStringLiteral("7 * 8"))["result"].toString(), QStringLiteral("56"));
+            QCOMPARE(offline.evaluate(QStringLiteral("sin(30)"))["result"].toString(), QStringLiteral("0.5"));
+            QCOMPARE(offline.evaluate(QStringLiteral("date(2026, 12, 27)"))["result"].toString(),
+                     QStringLiteral("\"2026-12-27\""));
+            QCOMPARE(offline.convert(QStringLiteral("100"), QStringLiteral("cm"), QStringLiteral("m"))["result"].toString(),
+                     QStringLiteral("1 m"));
+            QCOMPARE(offline.baseConvert(QStringLiteral("255"), 10, 16)[3].toMap()["value"].toString(),
+                     QStringLiteral("FF"));
+        }
+        qunsetenv("QALC_OFFLINE");
+
+        // Case 2: Network unreachable when curl tries to fetch (blocked proxy)
+        qputenv("all_proxy", "http://127.0.0.1:1");
+        qputenv("https_proxy", "http://127.0.0.1:1");
+        {
+            CalculatorEngine unreachable(makeConfigPath(dir));
+            if (unreachable.canUpdateRates()) {
+                QSignalSpy rateSpy(&unreachable, &CalculatorEngine::exchangeRatesUpdated);
+                unreachable.updateExchangeRates();
+                QTRY_COMPARE_WITH_TIMEOUT(rateSpy.count(), 1, 15000);
+                QCOMPARE(rateSpy.takeFirst().at(0).toBool(), false);
+                QCOMPARE(unreachable.busy(), false);
+            }
+            QCOMPARE(unreachable.evaluate(QStringLiteral("2 + 3"))["result"].toString(), QStringLiteral("5"));
+            QCOMPARE(unreachable.convert(QStringLiteral("1"), QStringLiteral("m"), QStringLiteral("ft"))["ok"].toBool(),
+                     true);
+        }
+        qunsetenv("all_proxy");
+        qunsetenv("https_proxy");
+    }
 };
 
 QTEST_MAIN(TestCalculatorEngine)

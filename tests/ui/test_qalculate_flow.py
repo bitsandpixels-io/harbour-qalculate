@@ -98,8 +98,8 @@ class QalculateUITest(unittest.TestCase):
         cls.launch()
 
     @classmethod
-    def launch(cls):
-        pids = cls.ui.launch(wait_s=4.0)
+    def launch(cls, env: Optional[Dict[str, str]] = None):
+        pids = cls.ui.launch(wait_s=4.0, env=env)
         if not pids:
             # First start under Sailjail asks for the Internet permission.
             cls.ui.click(387, 352, shot=True)
@@ -457,6 +457,66 @@ class QalculateUITest(unittest.TestCase):
         self.keys("4+5=")
         time.sleep(0.8)
         self.assertEqual(self.last_result(), "9")
+        self.assert_alive(pid)
+
+    def test_90_offline_no_internet(self):
+        # Relaunch the app with no internet access (offline network + unreachable proxy)
+        self.launch(env={
+            "QALC_OFFLINE": "1",
+            "all_proxy": "http://127.0.0.1:1",
+            "https_proxy": "http://127.0.0.1:1",
+        })
+        pid = self.pid()
+
+        # 1. Online currency rate update must be disabled in Unit converter
+        self.open_menu("units")
+        shot_units_before = self.shot("90-offline-units")
+        self.ui.swipe(256, 60, 256, 420, duration_ms=500, shot=True)
+        time.sleep(0.8)
+        self.shot("91-offline-units-menu")
+        # Tap the disabled "Update exchange rates (offline)" pulley item; menu remains open/no crash
+        self.tap((256, 290), wait=0.8)
+        # Close pulley menu if still open and verify offline unit conversion & swap still work
+        self.ui.swipe(256, 420, 256, 120, duration_ms=300, shot=True)
+        time.sleep(0.5)
+        self.tap((256, 336), wait=0.6)  # swap m <-> ft
+        shot_units_after = self.shot("92-offline-units-swapped")
+        self.assertNotEqual(shot_units_before.read_bytes(), shot_units_after.read_bytes())
+        self.assert_alive(pid)
+        self.go_back()
+
+        # 2. General, Scientific, Date & time, and Number bases all still work offline
+        self.select_keypad("general")
+        self.clear()
+        self.keys("6×7=")
+        time.sleep(0.6)
+        self.assertEqual(self.last_result(), "42")
+
+        self.select_keypad("scientific")
+        self.clear()
+        self.tap(fn_key("scientific", 0, 0, 5))   # sin(
+        self.keys("30)=")
+        time.sleep(0.6)
+        self.assertEqual(self.last_result(), "0.5")
+
+        self.select_keypad("datetime")
+        self.clear()
+        self.tap(fn_key("datetime", 1, 0, 5))     # date(
+        self.keys("2026")
+        self.tap(fn_key("datetime", 4, 3, 5))     # ,
+        self.keys("12")
+        self.tap(fn_key("datetime", 4, 3, 5))     # ,
+        self.keys("27)=")
+        time.sleep(0.6)
+        self.assertEqual(self.last_result(), '"2026-12-27"')
+        self.select_keypad("general")
+
+        self.open_menu("bases")
+        self.tap((256, 165), wait=0.4)
+        self.ui.text("255")
+        time.sleep(0.6)
+        self.shot("93-offline-bases")
+        self.go_back()
         self.assert_alive(pid)
 
     def test_99_no_crashes_or_qml_errors(self):

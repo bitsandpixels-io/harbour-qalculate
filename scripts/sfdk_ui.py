@@ -822,7 +822,8 @@ WantedBy=graphical.target
     def run_remote(self, cmd: str, user: Optional[str] = None) -> str:
         return self.ssh_run(user or self.ssh_user, cmd)
 
-    def launch(self, direct: bool = False, keep_awake_on: bool = True, wait_s: float = 2.0) -> str:
+    def launch(self, direct: bool = False, keep_awake_on: bool = True, wait_s: float = 2.0,
+               env: Optional[Dict[str, str]] = None) -> str:
         self.wake()
         if keep_awake_on:
             self.keep_awake(True)
@@ -831,6 +832,11 @@ WantedBy=graphical.target
             if direct
             else f"sailjail -p {shlex.quote(APP_DESKTOP)} {shlex.quote(APP_BIN)}"
         )
+        extra_env = ""
+        if env:
+            extra_env = " ".join(
+                f"--setenv={shlex.quote(f'{k}={v}')}" for k, v in env.items()
+            ) + " "
         cmd = (
             f"pkill -f '^{APP_BIN}' >/dev/null 2>&1 || true; "
             f"systemctl --user stop {APP_NAME}-ui.service >/dev/null 2>&1 || true; "
@@ -842,6 +848,7 @@ WantedBy=graphical.target
             '--setenv=DBUS_SESSION_BUS_ADDRESS="$DBUS" '
             '--setenv=XDG_RUNTIME_DIR="$XDG" '
             '--setenv=WAYLAND_DISPLAY="$WAYLAND" '
+            f"{extra_env}"
             f"{run_target} >/dev/null; "
             f"sleep {wait_s}; "
             f"pgrep -f '^{APP_BIN}' || true"

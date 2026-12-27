@@ -54,8 +54,8 @@ Page {
         PullDownMenu {
             busy: Engine.busy
             MenuItem {
-                text: qsTr("Update exchange rates")
-                enabled: !Engine.busy
+                text: Engine.online ? qsTr("Update exchange rates") : qsTr("Update exchange rates (offline)")
+                enabled: Engine.online && !Engine.busy
                 onClicked: Engine.updateExchangeRates()
             }
         }
