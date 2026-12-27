@@ -90,9 +90,13 @@ For headless nodes without an X11/Wayland desktop session, use the separate head
 
 # Or use Xvfb instead of VBoxHeadless, or run a single test case
 ./scripts/sfdk-test-ui-headless.sh --backend xvfb -- -k test_10_basic_operations
+
+# Run the full UI suite across multiple SFDK device resolutions
+# (Jolla Phone 2, Xperia XA2 1080x1920, Xperia 10 V 1080x2520, Jolla Tablet 1536x2048 4:3)
+./scripts/sfdk-test-ui-matrix.sh --install
 ```
 
-Headless artifacts are written to `build/ui-test-headless/` by default so they stay separate from standard runs in `build/ui-test/`.
+Headless artifacts are written to `build/ui-test-headless/` and matrix artifacts to `build/ui-test-matrix/` by default so they stay separate from standard runs in `build/ui-test/`.
 
 ## Versioning & Releases
 

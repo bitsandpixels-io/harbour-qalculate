@@ -25,11 +25,22 @@ Column {
         else insertRequested(key.i)
     }
 
+    // Responsive vertical sizing driven by container height (falls back to standard metrics)
+    readonly property real fallbackHeight: Theme.itemSizeExtraSmall + Theme.paddingSmall
+        + Theme.itemSizeSmall * 0.8 * 5 + Theme.paddingSmall + Theme.itemSizeSmall * 5
+    readonly property real totalHeight: height > 0 ? height : fallbackHeight
+    readonly property real tabHeight: Math.min(Theme.itemSizeExtraSmall, Math.max(Theme.itemSizeSmall * 0.55, totalHeight * 0.115))
+    readonly property real bodyHeight: Math.max(100, totalHeight - tabHeight - Theme.paddingSmall)
+    readonly property real unitRowHeight: Math.max(12, (bodyHeight - Theme.paddingSmall) / 9.0)
+    readonly property real fnRowHeight: unitRowHeight * 0.8
+    readonly property real numRowHeight: unitRowHeight
+    readonly property real basicRowHeight: bodyHeight / Keypads.basic.length
+
     // Scrollable keypad selector
     SilicaFlickable {
         id: tabBar
         width: parent.width
-        height: Theme.itemSizeExtraSmall
+        height: pad.tabHeight
         contentWidth: Math.max(width, tabRow.width)
         flickableDirection: Flickable.HorizontalFlick
         clip: true
@@ -82,13 +93,14 @@ Column {
         }
     }
 
+    Item { width: 1; height: Theme.paddingSmall }
+
     readonly property bool isCustomLayout: Engine.keypad === 5
-    readonly property real totalBodyHeight: Theme.itemSizeSmall * 0.8 * 5 + Theme.paddingSmall + Theme.itemSizeSmall * 5
 
     // Fixed-height keypad body so switching modes never shifts the tab bar or history
     Item {
         width: pad.width
-        height: pad.totalBodyHeight
+        height: pad.bodyHeight
 
         Column {
             visible: !pad.isCustomLayout
@@ -96,7 +108,7 @@ Column {
 
             Item {
                 width: pad.width
-                height: Theme.itemSizeSmall * 0.8 * 5
+                height: pad.fnRowHeight * 5
                 Column {
                     width: parent.width
                     Repeater {
@@ -108,7 +120,7 @@ Column {
                                 model: rowKeys
                                 KeyButton {
                                     width: pad.width / rowKeys.length
-                                    height: Theme.itemSizeSmall * 0.8
+                                    height: pad.fnRowHeight
                                     text: pad.keyText(modelData)
                                     kind: modelData.kind
                                     active: pad.keyActive(modelData)
@@ -131,6 +143,7 @@ Column {
                         model: rowKeys
                         KeyButton {
                             width: pad.width / rowKeys.length
+                            height: pad.numRowHeight
                             text: modelData.t
                             kind: modelData.kind
                             onActivated: pad.press(modelData)
@@ -153,7 +166,7 @@ Column {
                         model: rowKeys
                         KeyButton {
                             width: pad.width / rowKeys.length
-                            height: pad.totalBodyHeight / Keypads.basic.length
+                            height: pad.basicRowHeight
                             text: pad.keyText(modelData)
                             kind: modelData.kind
                             active: pad.keyActive(modelData)

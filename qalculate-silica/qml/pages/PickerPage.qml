@@ -4,6 +4,7 @@ import Sailfish.Silica 1.0
 // Generic searchable single-choice list. model: [{label, subtitle, value}]
 Page {
     id: page
+    allowedOrientations: Orientation.All
     property string title
     property var items: []
     property var callback

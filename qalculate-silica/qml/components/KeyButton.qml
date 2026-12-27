@@ -32,8 +32,12 @@ BackgroundItem {
         horizontalAlignment: Text.AlignHCenter
         text: key.text
         color: key.highlighted || key.active || key.kind === "eq" ? Theme.highlightColor : (key.kind === "op" ? Theme.secondaryHighlightColor : Theme.primaryColor)
-        font.pixelSize: key.kind === "num" || key.kind === "eq" ? Theme.fontSizeLarge
-                        : (text.length > 3 ? Theme.fontSizeExtraSmall : Theme.fontSizeMedium)
+        font.pixelSize: {
+            var base = key.kind === "num" || key.kind === "eq"
+                ? Theme.fontSizeLarge
+                : (text.length > 3 ? Theme.fontSizeExtraSmall : Theme.fontSizeMedium)
+            return Math.min(base, Math.max(Theme.fontSizeTiny, key.height * 0.52))
+        }
         fontSizeMode: Text.Fit
         minimumPixelSize: Theme.fontSizeTiny
     }

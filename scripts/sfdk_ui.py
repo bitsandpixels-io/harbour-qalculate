@@ -331,7 +331,8 @@ class VirtualDevices:
             emit_event(self.touch_fd, EV_ABS, ABS_X, cx)
             emit_event(self.touch_fd, EV_ABS, ABS_Y, cy)
             syn(self.touch_fd)
-            time.sleep(step_sleep)
+            if i < steps:
+                time.sleep(step_sleep)
 
         emit_event(self.touch_fd, EV_ABS, ABS_MT_TRACKING_ID, -1)
         emit_event(self.touch_fd, EV_KEY, BTN_TOUCH, 0)
@@ -495,6 +496,7 @@ class EmulatorUI:
         self.headless = _env_flag("SFDK_UI_HEADLESS", False) if headless is None else bool(headless)
         self.boot_timeout = int(os.environ.get("SFDK_UI_BOOT_TIMEOUT", "180"))
         self._geometry_cache: Optional[Dict[str, int]] = None
+        self._theme_cache: Optional[Dict[str, float]] = None
         self._detect_device()
 
     def _detect_device(self) -> None:
@@ -605,30 +607,50 @@ class EmulatorUI:
             time.sleep(2.0)
         raise RuntimeError(f"Headless emulator did not become ready within {self.boot_timeout}s: {last_err}")
 
+    def _clear_ssh_ctl(self) -> None:
+        for u in {self.ssh_user, "root"}:
+            ctl = Path(f"/tmp/sfdk-ui-ssh-{u}-{self.ssh_host}-{self.ssh_port}")
+            if ctl.exists():
+                ctl.unlink(missing_ok=True)
+
     def ensure_running(self) -> None:
         if self.is_running():
             return
+        self._clear_ssh_ctl()
+        self._geometry_cache = None
+        self._theme_cache = None
         if self.headless:
             vm = self._detect_vbox_vm(running_only=False)
             subprocess.run(["VBoxManage", "startvm", vm, "--type", "headless"], check=True)
             self.wait_until_ready()
             return
         subprocess.run([self.sfdk, "emulator", "start"], check=True)
+        self.wait_until_ready(timeout_s=60)
 
-    def stop_vm(self, timeout_s: int = 60) -> None:
+    def stop_vm(self, timeout_s: int = 30) -> None:
+        self._clear_ssh_ctl()
+        self._geometry_cache = None
+        self._theme_cache = None
         if not self.is_running():
             return
+        vm = self._detect_vbox_vm(running_only=True)
         if self.headless:
-            vm = self._detect_vbox_vm(running_only=True)
             subprocess.run(["VBoxManage", "controlvm", vm, "acpipowerbutton"], check=False)
-            deadline = time.monotonic() + timeout_s
-            while time.monotonic() < deadline:
-                if not self.is_running():
-                    return
-                time.sleep(1.5)
-            subprocess.run(["VBoxManage", "controlvm", vm, "poweroff"], check=False)
-            return
-        subprocess.run([self.sfdk, "emulator", "stop"], check=True)
+        else:
+            try:
+                subprocess.run([self.sfdk, "emulator", "stop"], timeout=timeout_s, check=False)
+            except subprocess.TimeoutExpired:
+                pass
+        deadline = time.monotonic() + (timeout_s if self.headless else 5)
+        while time.monotonic() < deadline:
+            if not self.is_running():
+                return
+            time.sleep(1.5)
+        subprocess.run(["VBoxManage", "controlvm", vm, "poweroff"], check=False)
+        for _ in range(10):
+            if not self.is_running():
+                return
+            time.sleep(1.0)
 
     def ssh_run(self, user: str, remote_cmd: str, stdin_data: Optional[str] = None) -> str:
         ctl_path = f"/tmp/sfdk-ui-ssh-{user}-{self.ssh_host}-{self.ssh_port}"
@@ -735,6 +757,74 @@ WantedBy=graphical.target
                 "scale": int(resp["scale"]),
             }
         return self._geometry_cache
+
+    def theme_metrics(self) -> Dict[str, float]:
+        """Query runtime Sailfish.Silica Theme pixel constants from the emulator."""
+        if self._theme_cache is not None:
+            return self._theme_cache
+        qml = (
+            "import QtQuick 2.0\n"
+            "import Sailfish.Silica 1.0\n"
+            "Item {\n"
+            "  Timer { interval: 50; running: true; onTriggered: Qt.quit() }\n"
+            "  Component.onCompleted: console.warn('THEME', Theme.pixelRatio, "
+            "Screen.sizeCategory, Theme.itemSizeExtraSmall, Theme.itemSizeSmall, "
+            "Theme.itemSizeMedium, Theme.itemSizeLarge, Theme.paddingSmall, "
+            "Theme.paddingMedium, Theme.paddingLarge, Theme.horizontalPageMargin)\n"
+            "}\n"
+        )
+        cmd = (
+            f"cat > /tmp/sfdk-theme.qml << 'EOF'\n{qml}EOF\n"
+            "QT_LOGGING_TO_CONSOLE=1 "
+            "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/100000/dbus/user_bus_socket "
+            "XDG_RUNTIME_DIR=/run/user/100000 "
+            "WAYLAND_DISPLAY=../../display/wayland-0 "
+            "timeout 5 qmlscene /tmp/sfdk-theme.qml 2>&1 || true; "
+            "rm -f /tmp/sfdk-theme.qml; "
+            "echo CUTOUT:$(dconf read /desktop/sailfish/silica/cutouts 2>/dev/null || true)"
+        )
+        out = self.run_remote(cmd)
+        cutout_top = 0.0
+        cm = re.search(r"CUTOUT:(\[\[.*\]\])", out)
+        if cm:
+            try:
+                rects = json.loads(cm.group(1))
+                cutout_top = max((float(r[3]) for r in rects if len(r) >= 4 and r[1] == 0), default=0.0)
+            except ValueError:
+                pass
+        m = re.search(r"THEME\s+([0-9.]+(?:\s+[0-9.]+){9})", out)
+        if m:
+            vals = [float(x) for x in m.group(1).split()]
+            self._theme_cache = {
+                "pixelRatio": vals[0],
+                "sizeCategory": vals[1],
+                "itemSizeExtraSmall": vals[2],
+                "itemSizeSmall": vals[3],
+                "itemSizeMedium": vals[4],
+                "itemSizeLarge": vals[5],
+                "paddingSmall": vals[6],
+                "paddingMedium": vals[7],
+                "paddingLarge": vals[8],
+                "horizontalPageMargin": vals[9],
+                "cutoutTop": cutout_top,
+            }
+            return self._theme_cache
+        # Fallback scaled from 1.0 baseline if qmlscene probe fails
+        ratio = 1.5
+        self._theme_cache = {
+            "pixelRatio": ratio,
+            "sizeCategory": 1.0,
+            "itemSizeExtraSmall": round(70 * ratio),
+            "itemSizeSmall": round(80 * ratio),
+            "itemSizeMedium": round(100 * ratio),
+            "itemSizeLarge": round(110 * ratio),
+            "paddingSmall": 10.0,
+            "paddingMedium": 20.0,
+            "paddingLarge": 40.0,
+            "horizontalPageMargin": 46.0,
+            "cutoutTop": cutout_top,
+        }
+        return self._theme_cache
 
     def _resolve_coords(
         self, x: float, y: float, norm: bool = False, shot: bool = False

@@ -4,7 +4,7 @@ import "../components"
 
 Page {
     id: page
-    allowedOrientations: Orientation.Portrait
+    allowedOrientations: Orientation.All
 
     property string resultText
     property string errorText
@@ -97,6 +97,9 @@ Page {
 
         readonly property bool oskActive: Engine.keyboardInput && Qt.inputMethod.visible
             && Qt.inputMethod.keyboardRectangle.height > 0
+        readonly property real keypadFraction: 0.45
+        readonly property real portraitKeypadHeight: Math.round(height * keypadFraction)
+        readonly property real landscapeKeypadWidth: Engine.keyboardInput ? 0 : Math.round(width * keypadFraction)
 
         PullDownMenu {
             MenuItem { text: qsTr("About"); onClicked: pageStack.push(Qt.resolvedUrl("AboutPage.qml")) }
@@ -106,11 +109,18 @@ Page {
             MenuItem { text: qsTr("Unit converter"); onClicked: pageStack.push(Qt.resolvedUrl("UnitsPage.qml")) }
         }
 
-        // Operations & history pane above the keypad
+        // Operations & history pane (top 55% in portrait, left 55% in landscape)
         Item {
             id: operationsPane
-            anchors { top: parent.top; left: parent.left; right: parent.right }
-            height: flick.height - (flick.oskActive ? Qt.inputMethod.keyboardRectangle.height : (keypad.height + Theme.paddingMedium))
+            x: 0
+            y: 0
+            width: page.isLandscape ? (flick.width - flick.landscapeKeypadWidth) : flick.width
+            height: page.isPortrait
+                ? (flick.height - (flick.oskActive ? Qt.inputMethod.keyboardRectangle.height : flick.portraitKeypadHeight))
+                : (flick.height - (flick.oskActive ? Qt.inputMethod.keyboardRectangle.height : 0))
+
+            readonly property real rowScaleH: Math.min(Theme.itemSizeLarge, Math.max(Theme.itemSizeSmall * 0.78, height * 0.145))
+            readonly property real toolbarH: Math.min(Theme.itemSizeExtraSmall, Math.max(Theme.itemSizeSmall * 0.62, height * 0.105))
 
             Item {
                 id: pulleySpacer
@@ -208,163 +218,182 @@ Page {
                 // Expression input
                 Item {
                     width: parent.width
-                    height: Theme.itemSizeLarge
-                MouseArea {
-                    anchors.fill: parent
-                    enabled: Engine.keyboardInput
-                    onPressed: {
-                        mouse.accepted = false
-                        input.forceActiveFocus()
-                        Qt.inputMethod.show()
-                    }
-                }
-                TextInput {
-                    id: input
-                    anchors { left: parent.left; right: parent.right; margins: Theme.horizontalPageMargin; verticalCenter: parent.verticalCenter }
-                    readOnly: !Engine.keyboardInput
-                    horizontalAlignment: TextInput.AlignRight
-                    font.pixelSize: Theme.fontSizeExtraLarge
-                    color: Theme.primaryColor
-                    selectionColor: Theme.highlightBackgroundColor
-                    cursorDelegate: Rectangle { width: 2; color: Theme.highlightColor
-                        SequentialAnimation on opacity { loops: Animation.Infinite
-                            NumberAnimation { to: 0; duration: 500 } NumberAnimation { to: 1; duration: 500 } } }
-                    inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
-                    onAccepted: page.calculate()
-                    Keys.onReturnPressed: { page.calculate(); event.accepted = true }
-                    Keys.onEnterPressed: { page.calculate(); event.accepted = true }
-                    Component.onCompleted: forceActiveFocus()
-                    onActiveFocusChanged: {
-                        if (activeFocus && Engine.keyboardInput && page.status === PageStatus.Active) {
+                    height: operationsPane.rowScaleH
+                    MouseArea {
+                        anchors.fill: parent
+                        enabled: Engine.keyboardInput
+                        onPressed: {
+                            mouse.accepted = false
+                            input.forceActiveFocus()
                             Qt.inputMethod.show()
-                        } else if (!activeFocus && !Engine.keyboardInput && page.status === PageStatus.Active) {
-                            forceActiveFocus()
                         }
                     }
-                    Connections {
-                        target: page
-                        onStatusChanged: {
-                            if (page.status === PageStatus.Active) {
-                                input.forceActiveFocus()
-                                if (Engine.keyboardInput) Qt.inputMethod.show()
-                            } else if (Engine.keyboardInput) {
-                                Qt.inputMethod.hide()
-                            }
-                        }
-                    }
-                    Connections {
-                        target: Engine
-                        onKeyboardInputChanged: {
-                            if (Engine.keyboardInput && page.status === PageStatus.Active) {
-                                input.forceActiveFocus()
+                    TextInput {
+                        id: input
+                        anchors { left: parent.left; right: parent.right; margins: Theme.horizontalPageMargin; verticalCenter: parent.verticalCenter }
+                        readOnly: !Engine.keyboardInput
+                        horizontalAlignment: TextInput.AlignRight
+                        font.pixelSize: Math.min(Theme.fontSizeExtraLarge, Math.max(Theme.fontSizeMedium, parent.height * 0.48))
+                        color: Theme.primaryColor
+                        selectionColor: Theme.highlightBackgroundColor
+                        cursorDelegate: Rectangle { width: 2; color: Theme.highlightColor
+                            SequentialAnimation on opacity { loops: Animation.Infinite
+                                NumberAnimation { to: 0; duration: 500 } NumberAnimation { to: 1; duration: 500 } } }
+                        inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
+                        onAccepted: page.calculate()
+                        Keys.onReturnPressed: { page.calculate(); event.accepted = true }
+                        Keys.onEnterPressed: { page.calculate(); event.accepted = true }
+                        Component.onCompleted: forceActiveFocus()
+                        onActiveFocusChanged: {
+                            if (activeFocus && Engine.keyboardInput && page.status === PageStatus.Active) {
                                 Qt.inputMethod.show()
-                            } else if (!Engine.keyboardInput) {
-                                Qt.inputMethod.hide()
-                                if (page.status === PageStatus.Active) input.forceActiveFocus()
+                            } else if (!activeFocus && !Engine.keyboardInput && page.status === PageStatus.Active) {
+                                forceActiveFocus()
                             }
                         }
+                        Connections {
+                            target: page
+                            onStatusChanged: {
+                                if (page.status === PageStatus.Active) {
+                                    input.forceActiveFocus()
+                                    if (Engine.keyboardInput) Qt.inputMethod.show()
+                                } else if (Engine.keyboardInput) {
+                                    Qt.inputMethod.hide()
+                                }
+                            }
+                        }
+                        Connections {
+                            target: Engine
+                            onKeyboardInputChanged: {
+                                if (Engine.keyboardInput && page.status === PageStatus.Active) {
+                                    input.forceActiveFocus()
+                                    Qt.inputMethod.show()
+                                } else if (!Engine.keyboardInput) {
+                                    Qt.inputMethod.hide()
+                                    if (page.status === PageStatus.Active) input.forceActiveFocus()
+                                }
+                            }
+                        }
+                        onTextChanged: previewTimer.restart()
+                        Label {
+                            anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                            visible: input.text === ""
+                            text: qsTr("Enter expression")
+                            color: Theme.secondaryColor
+                            font.pixelSize: Math.min(Theme.fontSizeLarge, Math.max(Theme.fontSizeSmall, input.font.pixelSize * 0.8))
+                        }
                     }
-                    onTextChanged: previewTimer.restart()
+                }
+
+                // Result / preview
+                Item {
+                    width: parent.width
+                    height: operationsPane.rowScaleH
+                    BackgroundItem {
+                        anchors.fill: parent
+                        enabled: page.resultText !== ""
+                        onClicked: { Clipboard.text = page.resultText; notice.show() }
+                        onPressAndHold: page.insert(page.resultText)
+                    }
                     Label {
-                        anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                        visible: input.text === ""
-                        text: qsTr("Enter expression")
+                        id: resultLabel
+                        anchors { left: parent.left; right: parent.right; margins: Theme.horizontalPageMargin; verticalCenter: parent.verticalCenter }
+                        horizontalAlignment: Text.AlignRight
+                        text: page.errorText !== "" ? page.errorText
+                              : (page.resultText !== "" ? "= " + page.resultText : page.previewText)
+                        color: page.errorText !== "" ? Theme.secondaryHighlightColor
+                               : (page.resultText !== "" ? Theme.highlightColor : Theme.secondaryColor)
+                        font.pixelSize: Math.min(
+                            page.resultText !== "" ? Theme.fontSizeExtraLarge : Theme.fontSizeLarge,
+                            Math.max(Theme.fontSizeSmall, parent.height * 0.46)
+                        )
+                        fontSizeMode: Text.Fit
+                        minimumPixelSize: Theme.fontSizeTiny
+                        wrapMode: Text.Wrap
+                        maximumLineCount: 3
+                        elide: Text.ElideRight
+                    }
+                }
+
+                // Cursor navigation & input-mode row
+                Row {
+                    id: toolbarRow
+                    width: parent.width
+                    height: operationsPane.toolbarH
+                    IconButton {
+                        id: inputModeButton
+                        width: Theme.itemSizeSmall; height: parent.height
+                        icon.source: Engine.keyboardInput ? "image://theme/icon-m-dialpad" : "image://theme/icon-m-keyboard"
+                        onClicked: Engine.keyboardInput = !Engine.keyboardInput
+                    }
+                    Label {
+                        id: notice
+                        function show() { opacity = 1; hide.restart() }
+                        width: parent.width - (Engine.keyboardInput ? 5 : 3) * Theme.itemSizeSmall
+                        height: parent.height
+                        verticalAlignment: Text.AlignVCenter
+                        leftPadding: Theme.paddingSmall
+                        text: qsTr("Copied")
                         color: Theme.secondaryColor
-                        font.pixelSize: Theme.fontSizeLarge
+                        font.pixelSize: Theme.fontSizeExtraSmall
+                        opacity: 0
+                        Behavior on opacity { FadeAnimation { } }
+                        Timer { id: hide; interval: 1200; onTriggered: notice.opacity = 0 }
                     }
-                }
-            }
-
-            // Result / preview
-            Item {
-                width: parent.width
-                height: Theme.itemSizeLarge + Theme.paddingLarge
-                BackgroundItem {
-                    anchors.fill: parent
-                    enabled: page.resultText !== ""
-                    onClicked: { Clipboard.text = page.resultText; notice.show() }
-                    onPressAndHold: page.insert(page.resultText)
-                }
-                Label {
-                    id: resultLabel
-                    anchors { left: parent.left; right: parent.right; margins: Theme.horizontalPageMargin; verticalCenter: parent.verticalCenter }
-                    horizontalAlignment: Text.AlignRight
-                    text: page.errorText !== "" ? page.errorText
-                          : (page.resultText !== "" ? "= " + page.resultText : page.previewText)
-                    color: page.errorText !== "" ? Theme.secondaryHighlightColor
-                           : (page.resultText !== "" ? Theme.highlightColor : Theme.secondaryColor)
-                    font.pixelSize: page.resultText !== "" ? Theme.fontSizeExtraLarge : Theme.fontSizeLarge
-                    fontSizeMode: Text.Fit
-                    minimumPixelSize: Theme.fontSizeSmall
-                    wrapMode: Text.Wrap
-                    maximumLineCount: 3
-                    elide: Text.ElideRight
-                }
-            }
-
-            // Cursor navigation & input-mode row
-            Row {
-                width: parent.width
-                height: Theme.itemSizeExtraSmall
-                IconButton {
-                    id: inputModeButton
-                    width: Theme.itemSizeSmall; height: parent.height
-                    icon.source: Engine.keyboardInput ? "image://theme/icon-m-dialpad" : "image://theme/icon-m-keyboard"
-                    onClicked: Engine.keyboardInput = !Engine.keyboardInput
-                }
-                Label {
-                    id: notice
-                    function show() { opacity = 1; hide.restart() }
-                    width: parent.width - (Engine.keyboardInput ? 5 : 3) * Theme.itemSizeSmall
-                    height: parent.height
-                    verticalAlignment: Text.AlignVCenter
-                    leftPadding: Theme.paddingSmall
-                    text: qsTr("Copied")
-                    color: Theme.secondaryColor
-                    font.pixelSize: Theme.fontSizeExtraSmall
-                    opacity: 0
-                    Behavior on opacity { FadeAnimation { } }
-                    Timer { id: hide; interval: 1200; onTriggered: notice.opacity = 0 }
-                }
-                IconButton {
-                    width: Theme.itemSizeSmall; height: parent.height
-                    icon.source: "image://theme/icon-m-left"
-                    onClicked: if (input.cursorPosition > 0) input.cursorPosition -= 1
-                }
-                IconButton {
-                    width: Theme.itemSizeSmall; height: parent.height
-                    icon.source: "image://theme/icon-m-right"
-                    onClicked: if (input.cursorPosition < input.text.length) input.cursorPosition += 1
-                }
-                IconButton {
-                    visible: Engine.keyboardInput
-                    width: Theme.itemSizeSmall; height: parent.height
-                    icon.source: "image://theme/icon-m-clear"
-                    onClicked: page.act("clear")
-                }
-                BackgroundItem {
-                    visible: Engine.keyboardInput
-                    width: Theme.itemSizeSmall; height: parent.height
-                    onClicked: page.calculate()
-                    Rectangle {
-                        anchors { fill: parent; margins: Theme.paddingSmall / 2 }
-                        radius: Theme.paddingSmall
-                        color: Theme.rgba(Theme.highlightBackgroundColor, 0.5)
+                    IconButton {
+                        width: Theme.itemSizeSmall; height: parent.height
+                        icon.source: "image://theme/icon-m-left"
+                        onClicked: if (input.cursorPosition > 0) input.cursorPosition -= 1
                     }
-                    Label {
-                        anchors.centerIn: parent
-                        text: "="
-                        color: Theme.highlightColor
-                        font.pixelSize: Theme.fontSizeLarge
+                    IconButton {
+                        width: Theme.itemSizeSmall; height: parent.height
+                        icon.source: "image://theme/icon-m-right"
+                        onClicked: if (input.cursorPosition < input.text.length) input.cursorPosition += 1
+                    }
+                    IconButton {
+                        visible: Engine.keyboardInput
+                        width: Theme.itemSizeSmall; height: parent.height
+                        icon.source: "image://theme/icon-m-clear"
+                        onClicked: page.act("clear")
+                    }
+                    BackgroundItem {
+                        visible: Engine.keyboardInput
+                        width: Theme.itemSizeSmall; height: parent.height
+                        onClicked: page.calculate()
+                        Rectangle {
+                            anchors { fill: parent; margins: Theme.paddingSmall / 2 }
+                            radius: Theme.paddingSmall
+                            color: Theme.rgba(Theme.highlightBackgroundColor, 0.5)
+                        }
+                        Label {
+                            anchors.centerIn: parent
+                            text: "="
+                            color: Theme.highlightColor
+                            font.pixelSize: Theme.fontSizeLarge
+                        }
                     }
                 }
             }
         }
 
+        Rectangle {
+            visible: page.isLandscape && !Engine.keyboardInput
+            x: operationsPane.width
+            y: Theme.paddingMedium
+            width: 1
+            height: flick.height - 2 * Theme.paddingMedium
+            color: Theme.rgba(Theme.secondaryColor, 0.25)
+        }
+
         Keypad {
             id: keypad
             visible: !Engine.keyboardInput
-            anchors { left: parent.left; right: parent.right; bottom: parent.bottom; bottomMargin: Theme.paddingMedium }
+            x: page.isLandscape ? operationsPane.width : 0
+            y: page.isPortrait ? operationsPane.height : Theme.paddingSmall
+            width: page.isLandscape ? flick.landscapeKeypadWidth : flick.width
+            height: page.isPortrait
+                ? Math.max(160, flick.portraitKeypadHeight - Theme.paddingMedium)
+                : Math.max(160, flick.height - Theme.paddingSmall - Theme.paddingMedium)
             onInsertRequested: page.insert(text)
             onActionRequested: page.act(action)
         }

@@ -7,5 +7,5 @@ ApplicationWindow {
     id: window
     initialPage: Component { MainPage { } }
     cover: Component { CoverPage { } }
-    allowedOrientations: defaultAllowedOrientations
+    allowedOrientations: Orientation.All
 }

@@ -1,22 +1,14 @@
 #!/usr/bin/env python3
-"""Automated E2E UI tests for qalculate-silica on the SFDK emulator.
+"""Automated E2E UI tests for harbour-qalculate on the SFDK emulator.
 
-Re-uses the EmulatorUI helper (virtual touch/keyboard daemon, screenshots) that
-was adopted from the harbour-spinfish project.
-
-Stages covered (mirrors the implementation phases):
-  0. Install: library + app RPMs install cleanly (i486) and the app starts
-  1. Basic operations on the General keypad (results verified via history)
-  2. Keypad selector and Scientific / Programming / Algebra keypads
-  3. Unit converter page
-  4. Number base converter page
-  5. History, About, and all Settings options (angle unit, precision, format,
-     fractions, approximation, output base, and on-screen keyboard mode)
-  6. No crashes / QML errors in the journal
+Supports any SFDK device model / resolution (phones and 4:3 tablets) by
+computing tap coordinates dynamically from live emulator geometry and
+Sailfish.Silica Theme metrics.
 
 Usage:
-  ./scripts/sfdk-test-ui.sh --setup        # first run (installs input daemon)
-  QALC_INSTALL=1 ./scripts/sfdk-test-ui.sh # (re)install RPMs before testing
+  ./scripts/sfdk-test-ui.sh --setup           # first run (installs input daemon)
+  QALC_INSTALL=1 ./scripts/sfdk-test-ui.sh    # (re)install RPMs before testing
+  ./scripts/sfdk-test-ui-matrix.sh            # run across Xperia + 4:3 models
 """
 
 import glob
@@ -27,7 +19,7 @@ import sys
 import time
 import unittest
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
 
 ROOT_DIR = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(ROOT_DIR / "scripts"))
@@ -40,54 +32,156 @@ OUT_DIR = Path(_OUT_DIR_ENV) if _OUT_DIR_ENV else ROOT_DIR / "build" / "ui-test"
 if not OUT_DIR.is_absolute():
     OUT_DIR = ROOT_DIR / OUT_DIR
 
-# All coordinates are screenshot pixels (512x1136), used with shot=True.
-KEYPAD_TABS = {"general": (58, 555), "scientific": (176, 555),
-               "programming": (294, 555), "algebra": (415, 555),
-               "datetime": (395, 555), "basic": (470, 555)}
-BASIC = {
-    "C": (64, 643), "+/-": (193, 643), "%": (322, 643), "÷": (451, 643),
-    "7": (64, 751), "8": (193, 751), "9": (322, 751), "×": (451, 751),
-    "4": (64, 859), "5": (193, 859), "6": (322, 859), "−": (451, 859),
-    "1": (64, 967), "2": (193, 967), "3": (322, 967), "+": (451, 967),
-    "0": (64, 1075), ".": (193, 1075), "back": (322, 1075), "=": (451, 1075),
-}
-# Numeric block (always at the bottom of the screen)
-NUM = {
-    "7": (64, 917), "8": (193, 917), "9": (322, 917), "÷": (451, 917),
-    "4": (64, 977), "5": (193, 977), "6": (322, 977), "×": (451, 977),
-    "1": (64, 1037), "2": (193, 1037), "3": (322, 1037), "−": (451, 1037),
-    "0": (64, 1097), ".": (193, 1097), "=": (322, 1097), "+": (451, 1097),
-    "(": (64, 857), ")": (193, 857), "back": (322, 857), "C": (451, 857),
-}
-PULLEY = {"about": (258, 123), "settings": (258, 176), "history": (258, 229),
-          "bases": (258, 282), "units": (258, 335)}
-BACK_SWIPE = (75, 550, 375, 550)
 
-# SettingsPage controls (512x1136)
-SET_ANGLE_Y = 114
-SET_PRECISION_Y = 204
-SET_FORMAT_Y = 284
-SET_FRACTIONS_Y = 344
-SET_APPROX_Y = 404
-SET_BASE_Y = 462
-SET_KEYBOARD_SWITCH = (200, 535)
+class UILayout:
+    """Device-pixel (0..W, 0..H) coordinates derived from live Screen + Theme."""
 
-# MainPage controls when Engine.keyboardInput is true (toggle, <, >, Clear, =)
-MAIN_INPUT_AREA = (350, 380)
-MAIN_MODE_TOGGLE = (28, 495)
-MAIN_KB_CLEAR = (429, 495)
-MAIN_KB_EVAL = (484, 495)
+    def __init__(self, geom: Dict[str, int], theme: Dict[str, float]):
+        self.w = float(geom["width"])
+        self.h = float(geom["height"])
+        self.t = theme
 
+        xs = theme["itemSizeExtraSmall"]
+        sm = theme["itemSizeSmall"]
+        md = theme["itemSizeMedium"]
+        lg = theme["itemSizeLarge"]
+        pad_s = theme["paddingSmall"]
+        pad_m = theme["paddingMedium"]
+        size_cat = int(theme.get("sizeCategory", 1))
 
-def fn_key(keypad: str, row: int, col: int, cols: int) -> tuple:
-    """Position of a key in the fixed 5-row function block."""
-    ys = [606, 654, 702, 750, 798]
-    w = 512 / cols
-    return (int(w * col + w / 2), ys[row])
+        # Responsive split layout:
+        # - Portrait (H >= W): bottom fraction = Engine.keypadSplit (45%), operations pane top (55%)
+        # - Landscape (W > H): right fraction = Engine.keypadSplit (45%), operations pane left (55%)
+        split = float(os.environ.get("QALC_KEYPAD_SPLIT", "0.45"))
+        is_landscape = self.w > self.h
+        if is_landscape:
+            keypad_w = float(round(self.w * split))
+            ops_w = self.w - keypad_w
+            ops_h = self.h
+            keypad_x = ops_w
+            keypad_y = pad_s
+            keypad_actual_w = keypad_w
+            keypad_actual_h = max(160.0, self.h - pad_s - pad_m)
+        else:
+            keypad_area_h = float(round(self.h * split))
+            ops_w = self.w
+            ops_h = self.h - keypad_area_h
+            keypad_x = 0.0
+            keypad_y = ops_h
+            keypad_actual_w = self.w
+            keypad_actual_h = max(160.0, keypad_area_h - pad_m)
+
+        tab_h = min(xs, max(sm * 0.55, keypad_actual_h * 0.115))
+        body_h = max(100.0, keypad_actual_h - tab_h - pad_s)
+        unit_h = max(12.0, (body_h - pad_s) / 9.0)
+        fn_row_h = unit_h * 0.8
+        num_row_h = unit_h
+        basic_row_h = body_h / 5.0
+
+        def col_x(col: int, cols: int) -> float:
+            return keypad_x + keypad_actual_w * (col + 0.5) / cols
+
+        def fn_y(row: int) -> float:
+            return keypad_y + tab_h + pad_s + (row + 0.5) * fn_row_h
+
+        def num_y(row: int) -> float:
+            return keypad_y + tab_h + pad_s + 5.0 * fn_row_h + pad_s + (row + 0.5) * num_row_h
+
+        def basic_y(row: int) -> float:
+            return keypad_y + tab_h + pad_s + (row + 0.5) * basic_row_h
+
+        self._fn_y = fn_y
+        self.tab_y = keypad_y + 0.5 * tab_h
+        tab_w = keypad_actual_w / 4.35
+        self.tabs = {
+            "general": (keypad_x + 0.5 * tab_w, self.tab_y),
+            "scientific": (keypad_x + 1.5 * tab_w, self.tab_y),
+            "programming": (keypad_x + 2.5 * tab_w, self.tab_y),
+            "algebra": (keypad_x + 3.5 * tab_w, self.tab_y),
+            "datetime": (keypad_x + keypad_actual_w - 1.5 * tab_w, self.tab_y),
+            "basic": (keypad_x + keypad_actual_w - 0.5 * tab_w, self.tab_y),
+        }
+        self.tab_swipe_left = (keypad_x + keypad_actual_w * 0.86, self.tab_y,
+                               keypad_x + keypad_actual_w * 0.08, self.tab_y)
+        self.tab_swipe_right = (keypad_x + keypad_actual_w * 0.16, self.tab_y,
+                                keypad_x + keypad_actual_w * 0.90, self.tab_y)
+
+        self.num = {
+            "(": (col_x(0, 4), num_y(0)), ")": (col_x(1, 4), num_y(0)),
+            "back": (col_x(2, 4), num_y(0)), "C": (col_x(3, 4), num_y(0)),
+            "7": (col_x(0, 4), num_y(1)), "8": (col_x(1, 4), num_y(1)),
+            "9": (col_x(2, 4), num_y(1)), "÷": (col_x(3, 4), num_y(1)),
+            "4": (col_x(0, 4), num_y(2)), "5": (col_x(1, 4), num_y(2)),
+            "6": (col_x(2, 4), num_y(2)), "×": (col_x(3, 4), num_y(2)),
+            "1": (col_x(0, 4), num_y(3)), "2": (col_x(1, 4), num_y(3)),
+            "3": (col_x(2, 4), num_y(3)), "−": (col_x(3, 4), num_y(3)),
+            "0": (col_x(0, 4), num_y(4)), ".": (col_x(1, 4), num_y(4)),
+            "=": (col_x(2, 4), num_y(4)), "+": (col_x(3, 4), num_y(4)),
+        }
+        self.basic = {
+            "C": (col_x(0, 4), basic_y(0)), "+/-": (col_x(1, 4), basic_y(0)),
+            "%": (col_x(2, 4), basic_y(0)), "÷": (col_x(3, 4), basic_y(0)),
+            "7": (col_x(0, 4), basic_y(1)), "8": (col_x(1, 4), basic_y(1)),
+            "9": (col_x(2, 4), basic_y(1)), "×": (col_x(3, 4), basic_y(1)),
+            "4": (col_x(0, 4), basic_y(2)), "5": (col_x(1, 4), basic_y(2)),
+            "6": (col_x(2, 4), basic_y(2)), "−": (col_x(3, 4), basic_y(2)),
+            "1": (col_x(0, 4), basic_y(3)), "2": (col_x(1, 4), basic_y(3)),
+            "3": (col_x(2, 4), basic_y(3)), "+": (col_x(3, 4), basic_y(3)),
+            "0": (col_x(0, 4), basic_y(4)), ".": (col_x(1, 4), basic_y(4)),
+            "back": (col_x(2, 4), basic_y(4)), "=": (col_x(3, 4), basic_y(4)),
+        }
+
+        row_scale_h = min(lg, max(sm * 0.78, ops_h * 0.145))
+        toolbar_h = min(xs, max(sm * 0.62, ops_h * 0.105))
+        toolbar_y = ops_h - 0.5 * toolbar_h
+        input_y = ops_h - toolbar_h - 1.5 * row_scale_h
+        self.main_input_area = (ops_w * 0.68, input_y)
+        self.main_mode_toggle = (0.5 * sm, toolbar_y)
+        self.main_kb_clear = (self.w - 1.5 * sm, toolbar_y)
+        self.main_kb_eval = (self.w - 0.5 * sm, toolbar_y)
+
+        # PullDownMenu (5 items on MainPage); top offset = cutoutTop + topMargin(sm)
+        menu_item_h = sm if size_cat >= 2 else xs
+        cutout_top = 0.0 if is_landscape else theme.get("cutoutTop", 0.0)
+        menu_start_y = cutout_top + sm + 0.5 * menu_item_h
+        self.pulley = {
+            name: (self.w * 0.5, menu_start_y + i * menu_item_h)
+            for i, name in enumerate(("about", "settings", "history", "bases", "units"))
+        }
+        self.pulley_swipe = (ops_w * 0.5, sm * 0.68, ops_w * 0.5, min(self.h * 0.85, sm * 0.68 + self.h * 0.50))
+        # Swipe wide across empty lower body (0.08*W -> 0.90*W at 0.80*H) to reliably pop PageStack
+        self.back_swipe = (self.w * 0.08, self.h * 0.80, self.w * 0.90, self.h * 0.80)
+
+        # Store keypad bounds for fn_key() in both portrait and landscape
+        self.keypad_x = keypad_x
+        self.keypad_actual_w = keypad_actual_w
+
+        # SettingsPage controls
+        self.set_angle_y = lg + 0.5 * sm
+        self.set_precision_y = lg + sm + 0.45 * md
+        self.set_format_y = self.set_angle_y + sm + md + 3.5 * pad_m
+        self.set_fractions_y = self.set_format_y + sm
+        self.set_approx_y = self.set_fractions_y + sm
+        self.set_base_y = self.set_approx_y + sm
+        self.set_keyboard_switch = (self.w * 0.40, self.set_base_y + 0.5 * sm + 0.5 * md)
+        self.combo_step = sm
+
+        # Sub-page controls
+        self.units_swap = (self.w * 0.5, lg + sm + md + 2 * pad_m + 1.5 * sm)
+        self.units_menu_swipe = (self.w * 0.5, self.h * 0.055, self.w * 0.5, self.h * 0.37)
+        self.units_menu_item = (self.w * 0.5, self.h * 0.255)
+        self.units_menu_close = (self.w * 0.5, self.h * 0.37, self.w * 0.5, self.h * 0.11)
+        self.bases_field = (self.w * 0.5, lg + 1.5 * sm)
+        self.history_first = (self.w * 0.5, lg + 0.5 * md)
+        self.sailjail_allow = (self.w * 0.75, self.h * 0.31)
+
+    def fn_key(self, row: int, col: int, cols: int) -> Tuple[float, float]:
+        return (self.keypad_x + self.keypad_actual_w * (col + 0.5) / cols, self._fn_y(row))
 
 
 class QalculateUITest(unittest.TestCase):
     ui: EmulatorUI
+    layout: UILayout
     t0: str
 
     # ---------------------------------------------------------------- setup
@@ -106,6 +200,12 @@ class QalculateUITest(unittest.TestCase):
             rpms += sorted(glob.glob(str(ROOT_DIR / "qalculate-silica" / "RPMS" / "harbour-qalculate-*.i486.rpm")))
             out = cls.ui.install_rpms(rpms)
             print(out)
+        geom = cls.ui.geometry()
+        theme = cls.ui.theme_metrics()
+        cls.layout = UILayout(geom, theme)
+        (OUT_DIR / "device_info.json").write_text(
+            json.dumps({"geometry": geom, "theme": theme}, indent=2)
+        )
         cls.ui.run_remote(f"rm -f {CONF_PATH}")
         cls.t0 = cls.ui.run_remote("date '+%Y-%m-%d %H:%M:%S'", "root").strip()
         cls.launch()
@@ -115,7 +215,7 @@ class QalculateUITest(unittest.TestCase):
         pids = cls.ui.launch(wait_s=4.0, env=env)
         if not pids:
             # First start under Sailjail asks for the Internet permission.
-            cls.ui.click(387, 352, shot=True)
+            cls.ui.click(*cls.layout.sailjail_allow)
             time.sleep(5)
             pids = cls.ui.run_remote(f"pgrep -f '^{APP_BIN}' || true").strip()
         assert pids, "application did not start"
@@ -131,12 +231,12 @@ class QalculateUITest(unittest.TestCase):
         return Path(info["path"])
 
     def tap(self, xy, wait=0.35):
-        self.ui.click(xy[0], xy[1], shot=True)
+        self.ui.click(xy[0], xy[1], duration_ms=90)
         time.sleep(wait)
 
     def keys(self, text: str):
         for ch in text:
-            self.tap(NUM[ch], wait=0.25)
+            self.tap(self.layout.num[ch], wait=0.40)
 
     def pid(self) -> str:
         return self.ui.run_remote(f"pgrep -f '^{APP_BIN}' | head -1 || true").strip()
@@ -173,32 +273,32 @@ class QalculateUITest(unittest.TestCase):
         return h[0]["result"] if h else None
 
     def open_menu(self, entry: str):
-        self.ui.swipe(256, 60, 256, 500, duration_ms=600, shot=True)
+        self.ui.swipe(*self.layout.pulley_swipe, duration_ms=600)
         time.sleep(1.0)
-        self.tap(PULLEY[entry], wait=1.5)
+        self.tap(self.layout.pulley[entry], wait=1.5)
 
     def go_back(self):
-        x1, y1, x2, y2 = BACK_SWIPE
-        self.ui.swipe(x1, y1, x2, y2, duration_ms=300, shot=True)
-        time.sleep(1.2)
+        self.ui.swipe(*self.layout.back_swipe, duration_ms=220, steps=18)
+        time.sleep(1.5)
 
-    def pick_combo(self, combo_y: int, item_index: int):
-        self.tap((256, combo_y), wait=0.6)
-        self.tap((256, combo_y + 60 + item_index * 58), wait=0.5)
+    def pick_combo(self, combo_y: float, item_index: int):
+        cx = self.layout.w * 0.5
+        self.tap((cx, combo_y), wait=0.6)
+        self.tap((cx, combo_y + (item_index + 1) * self.layout.combo_step), wait=0.7)
 
     def select_keypad(self, name: str):
         if name in ("datetime", "basic"):
-            self.ui.swipe(440, 555, 40, 555, duration_ms=350, shot=True)
+            self.ui.swipe(*self.layout.tab_swipe_left, duration_ms=350)
             time.sleep(0.4)
         elif name == "general":
-            self.ui.swipe(80, 555, 460, 555, duration_ms=350, shot=True)
+            self.ui.swipe(*self.layout.tab_swipe_right, duration_ms=350)
             time.sleep(0.25)
-            self.ui.swipe(80, 555, 460, 555, duration_ms=350, shot=True)
+            self.ui.swipe(*self.layout.tab_swipe_right, duration_ms=350)
             time.sleep(0.4)
-        self.tap(KEYPAD_TABS[name], wait=0.6)
+        self.tap(self.layout.tabs[name], wait=0.6)
 
     def clear(self):
-        self.tap(NUM["C"])
+        self.tap(self.layout.num["C"])
 
     def assert_alive(self, pid_before: str):
         self.assertTrue(self.pid(), "application is not running")
@@ -222,56 +322,56 @@ class QalculateUITest(unittest.TestCase):
         for expr, expected in cases:
             self.clear()
             self.keys(expr.replace("-", "−"))
-            self.tap(NUM["="], wait=0.8)
+            self.tap(self.layout.num["="], wait=0.8)
             self.assertEqual(self.last_result(), expected, f"{expr}")
         # Verify ans key and backspace key
         self.clear()
-        self.tap(fn_key("general", 1, 3, 4))  # ans (21)
+        self.tap(self.layout.fn_key(1, 3, 4))  # ans (21)
         self.keys("+99=")
         time.sleep(0.6)
         self.assertEqual(self.last_result(), "120")
         self.clear()
         self.keys("123")
-        self.tap(NUM["back"])
-        self.tap(NUM["="], wait=0.6)
+        self.tap(self.layout.num["back"])
+        self.tap(self.layout.num["="], wait=0.6)
         self.assertEqual(self.last_result(), "12")
         self.shot("10-basic")
         self.assert_alive(pid)
 
     def test_20_scientific_keypad(self):
         pid = self.pid()
-        self.tap(KEYPAD_TABS["scientific"], wait=0.6)
+        self.tap(self.layout.tabs["scientific"], wait=0.6)
         self.shot("20-scientific")
         self.clear()
-        self.tap(fn_key("scientific", 0, 0, 5))   # sin(
+        self.tap(self.layout.fn_key(0, 0, 5))   # sin(
         self.keys("30)=")
         time.sleep(0.8)
         self.assertEqual(self.last_result(), "0.5")
         self.clear()
-        self.tap(fn_key("scientific", 4, 0, 5))   # sqrt(
+        self.tap(self.layout.fn_key(4, 0, 5))   # sqrt(
         self.keys("81)=")
         time.sleep(0.8)
         self.assertEqual(self.last_result(), "9")
         self.clear()
         self.keys("5")
-        self.tap(fn_key("scientific", 2, 3, 5))   # n!
-        self.tap(NUM["="], wait=0.8)
+        self.tap(self.layout.fn_key(2, 3, 5))   # n!
+        self.tap(self.layout.num["="], wait=0.8)
         self.assertEqual(self.last_result(), "120")
         self.assert_alive(pid)
 
     def test_30_programming_keypad(self):
         pid = self.pid()
         self.select_keypad("programming")
-        self.tap(fn_key("programming", 0, 1, 4))  # HEX
+        self.tap(self.layout.fn_key(0, 1, 4))  # HEX
         self.shot("30-programming")
         self.clear()
-        self.tap(fn_key("programming", 1, 5, 6))  # F
-        self.tap(fn_key("programming", 1, 5, 6))  # F
-        self.tap(NUM["+"])
+        self.tap(self.layout.fn_key(1, 5, 6))  # F
+        self.tap(self.layout.fn_key(1, 5, 6))  # F
+        self.tap(self.layout.num["+"])
         self.keys("1=")
         time.sleep(0.8)
         self.assertEqual(self.last_result(), "0x100")
-        self.tap(fn_key("programming", 0, 0, 4))  # DEC
+        self.tap(self.layout.fn_key(0, 0, 4))  # DEC
         self.assert_alive(pid)
         self.select_keypad("general")
 
@@ -280,13 +380,13 @@ class QalculateUITest(unittest.TestCase):
         self.select_keypad("algebra")
         self.shot("40-algebra")
         self.clear()
-        self.tap(fn_key("algebra", 1, 0, 4))      # solve(
+        self.tap(self.layout.fn_key(1, 0, 4))      # solve(
         self.keys("2")
-        self.tap(fn_key("algebra", 0, 0, 6))      # x
+        self.tap(self.layout.fn_key(0, 0, 6))      # x
         self.keys("+3")
-        self.tap(fn_key("algebra", 2, 3, 4))      # =
+        self.tap(self.layout.fn_key(2, 3, 4))      # =
         self.keys("7)")
-        self.tap(NUM["="], wait=1.0)
+        self.tap(self.layout.num["="], wait=1.0)
         self.assertEqual(self.last_result(), "2")
         self.assert_alive(pid)
         self.select_keypad("general")
@@ -297,32 +397,32 @@ class QalculateUITest(unittest.TestCase):
         self.shot("45-datetime")
         # date(2026, 12, 27)
         self.clear()
-        self.tap(fn_key("datetime", 1, 0, 5))     # date(
+        self.tap(self.layout.fn_key(1, 0, 5))     # date(
         self.keys("2026")
-        self.tap(fn_key("datetime", 4, 3, 5))     # ,
+        self.tap(self.layout.fn_key(4, 3, 5))     # ,
         self.keys("12")
-        self.tap(fn_key("datetime", 4, 3, 5))     # ,
+        self.tap(self.layout.fn_key(4, 3, 5))     # ,
         self.keys("27)=")
         time.sleep(0.8)
         self.assertEqual(self.last_result(), '"2026-12-27"')
         # days("2026-01-01", "2026-12-31")
         self.clear()
-        self.tap(fn_key("datetime", 1, 1, 5))     # days(
-        self.tap(fn_key("datetime", 4, 0, 5))     # "
+        self.tap(self.layout.fn_key(1, 1, 5))     # days(
+        self.tap(self.layout.fn_key(4, 0, 5))     # "
         self.keys("2026")
-        self.tap(fn_key("datetime", 4, 2, 5))     # -
+        self.tap(self.layout.fn_key(4, 2, 5))     # -
         self.keys("01")
-        self.tap(fn_key("datetime", 4, 2, 5))     # -
+        self.tap(self.layout.fn_key(4, 2, 5))     # -
         self.keys("01")
-        self.tap(fn_key("datetime", 4, 0, 5))     # "
-        self.tap(fn_key("datetime", 4, 3, 5))     # ,
-        self.tap(fn_key("datetime", 4, 0, 5))     # "
+        self.tap(self.layout.fn_key(4, 0, 5))     # "
+        self.tap(self.layout.fn_key(4, 3, 5))     # ,
+        self.tap(self.layout.fn_key(4, 0, 5))     # "
         self.keys("2026")
-        self.tap(fn_key("datetime", 4, 2, 5))     # -
+        self.tap(self.layout.fn_key(4, 2, 5))     # -
         self.keys("12")
-        self.tap(fn_key("datetime", 4, 2, 5))     # -
+        self.tap(self.layout.fn_key(4, 2, 5))     # -
         self.keys("31")
-        self.tap(fn_key("datetime", 4, 0, 5))     # "
+        self.tap(self.layout.fn_key(4, 0, 5))     # "
         self.keys(")=")
         time.sleep(0.8)
         self.assertEqual(self.last_result(), "364")
@@ -336,33 +436,33 @@ class QalculateUITest(unittest.TestCase):
 
         def basic_tap(seq):
             for key in seq:
-                self.tap(BASIC[key], wait=0.35)
+                self.tap(self.layout.basic[key], wait=0.35)
 
         # +/- sign change + addition: -15 + 20 = 5
-        self.tap(BASIC["C"], wait=0.3)
+        self.tap(self.layout.basic["C"], wait=0.3)
         basic_tap(["1", "5", "+/-", "+", "2", "0"])
-        self.tap(BASIC["="], wait=0.8)
+        self.tap(self.layout.basic["="], wait=0.8)
         self.assertEqual(self.last_result(), "5")
 
         # Toggling +/- twice cancels out: 15 -> -15 -> 15 + 5 = 20
-        self.tap(BASIC["C"], wait=0.3)
+        self.tap(self.layout.basic["C"], wait=0.3)
         basic_tap(["1", "5", "+/-", "+/-", "+", "5"])
-        self.tap(BASIC["="], wait=0.8)
+        self.tap(self.layout.basic["="], wait=0.8)
         self.assertEqual(self.last_result(), "20")
 
         # Percentage: 200 * 15% = 30
-        self.tap(BASIC["C"], wait=0.3)
+        self.tap(self.layout.basic["C"], wait=0.3)
         basic_tap(["2", "0", "0", "×", "1", "5", "%"])
-        self.tap(BASIC["="], wait=0.8)
+        self.tap(self.layout.basic["="], wait=0.8)
         self.assertEqual(self.last_result(), "30")
 
         # Division, subtraction, decimal, and backspace
-        self.tap(BASIC["C"], wait=0.3)
+        self.tap(self.layout.basic["C"], wait=0.3)
         basic_tap(["9", "0", "÷", "3", "−", "5", ".", "5", "back"])
-        self.tap(BASIC["="], wait=0.8)
+        self.tap(self.layout.basic["="], wait=0.8)
         self.assertEqual(self.last_result(), "25")
 
-        self.tap(BASIC["C"], wait=0.3)
+        self.tap(self.layout.basic["C"], wait=0.3)
         self.assert_alive(pid)
         self.select_keypad("general")
 
@@ -372,7 +472,7 @@ class QalculateUITest(unittest.TestCase):
         shot_before = self.shot("50-units")
         self.assertGreater(shot_before.stat().st_size, 20000)
         # Swap From/To units and verify UI updates
-        self.tap((256, 336), wait=0.6)
+        self.tap(self.layout.units_swap, wait=0.6)
         shot_after = self.shot("51-units-swapped")
         self.assertNotEqual(shot_before.read_bytes(), shot_after.read_bytes())
         self.assert_alive(pid)
@@ -383,7 +483,7 @@ class QalculateUITest(unittest.TestCase):
         self.open_menu("bases")
         shot_before = self.shot("60-bases-empty")
         # Focus value field and enter 255 to verify live base conversions
-        self.tap((256, 165), wait=0.5)
+        self.tap(self.layout.bases_field, wait=0.5)
         self.ui.text("255")
         time.sleep(0.8)
         shot_after = self.shot("60-bases")
@@ -396,7 +496,7 @@ class QalculateUITest(unittest.TestCase):
         self.open_menu("history")
         self.shot("70-history")
         # Tap top history entry to recall it onto MainPage
-        self.tap((256, 130), wait=1.0)
+        self.tap(self.layout.history_first, wait=1.0)
         self.open_menu("about")
         self.shot("72-about")
         self.go_back()
@@ -408,29 +508,30 @@ class QalculateUITest(unittest.TestCase):
         self.shot("71-settings")
 
         # 1. Angle unit -> Radians (1)
-        self.pick_combo(SET_ANGLE_Y, 1)
+        self.pick_combo(self.layout.set_angle_y, 1)
         self.assertEqual(self.read_conf().get("angleUnit"), "1")
 
         # 2. Precision slider -> swipe right to increase from 16
-        self.ui.swipe(135, SET_PRECISION_Y, 310, SET_PRECISION_Y, duration_ms=300, shot=True)
+        w = self.layout.w
+        self.ui.swipe(w * 0.26, self.layout.set_precision_y, w * 0.65, self.layout.set_precision_y, duration_ms=300)
         time.sleep(0.6)
         prec = int(self.read_conf().get("precision", "16"))
         self.assertGreater(prec, 20)
 
         # 3. Number format -> Scientific (1)
-        self.pick_combo(SET_FORMAT_Y, 1)
+        self.pick_combo(self.layout.set_format_y, 1)
         self.assertEqual(self.read_conf().get("notation"), "1")
 
         # 4. Fractions -> Fraction (2)
-        self.pick_combo(SET_FRACTIONS_Y, 2)
+        self.pick_combo(self.layout.set_fractions_y, 2)
         self.assertEqual(self.read_conf().get("fractions"), "2")
 
         # 5. Approximation -> Exact (0)
-        self.pick_combo(SET_APPROX_Y, 0)
+        self.pick_combo(self.layout.set_approx_y, 0)
         self.assertEqual(self.read_conf().get("approximation"), "0")
 
         # 6. Output base -> Hexadecimal (16, index 3)
-        self.pick_combo(SET_BASE_Y, 3)
+        self.pick_combo(self.layout.set_base_y, 3)
         self.assertEqual(self.read_conf().get("outputBase"), "16")
 
         self.shot("75-settings-modified")
@@ -445,13 +546,13 @@ class QalculateUITest(unittest.TestCase):
 
         # Restore defaults via SettingsPage so subsequent tests run with standard settings
         self.open_menu("settings")
-        self.pick_combo(SET_ANGLE_Y, 0)       # Degrees
-        self.ui.swipe(310, SET_PRECISION_Y, 135, SET_PRECISION_Y, duration_ms=300, shot=True)
+        self.pick_combo(self.layout.set_angle_y, 0)       # Degrees
+        self.ui.swipe(w * 0.65, self.layout.set_precision_y, w * 0.26, self.layout.set_precision_y, duration_ms=300)
         time.sleep(0.4)
-        self.pick_combo(SET_FORMAT_Y, 0)      # Automatic
-        self.pick_combo(SET_FRACTIONS_Y, 0)   # Decimal
-        self.pick_combo(SET_APPROX_Y, 1)      # Try exact
-        self.pick_combo(SET_BASE_Y, 2)        # Decimal (10)
+        self.pick_combo(self.layout.set_format_y, 0)      # Automatic
+        self.pick_combo(self.layout.set_fractions_y, 0)   # Decimal
+        self.pick_combo(self.layout.set_approx_y, 1)      # Try exact
+        self.pick_combo(self.layout.set_base_y, 2)        # Decimal (10)
         self.assertEqual(self.read_conf().get("angleUnit"), "0")
         self.assertEqual(self.read_conf().get("outputBase"), "10")
         self.go_back()
@@ -459,12 +560,12 @@ class QalculateUITest(unittest.TestCase):
 
     def test_80_onscreen_keyboard(self):
         pid = self.pid()
-        self.tap(KEYPAD_TABS["general"], wait=0.4)
+        self.tap(self.layout.tabs["general"], wait=0.4)
         shot_keypad = self.shot("80-keypad-mode")
 
         # Enable "Use on-screen keyboard" in Settings
         self.open_menu("settings")
-        self.tap(SET_KEYBOARD_SWITCH, wait=0.6)
+        self.tap(self.layout.set_keyboard_switch, wait=0.6)
         self.assertEqual(self.read_conf().get("keyboardInput"), "true")
         self.go_back()
 
@@ -473,7 +574,7 @@ class QalculateUITest(unittest.TestCase):
         self.assertNotEqual(shot_keypad.read_bytes(), shot_kb.read_bytes())
 
         # Enter expression via keyboard and submit with Enter key
-        self.tap(MAIN_INPUT_AREA, wait=0.4)
+        self.tap(self.layout.main_input_area, wait=0.4)
         self.ui.key("ctrl+a")
         self.ui.key("backspace")
         self.ui.text("12*12")
@@ -483,25 +584,25 @@ class QalculateUITest(unittest.TestCase):
         self.assertEqual(self.last_result(), "144")
 
         # Use the quick Clear button and quick "=" button in keyboard mode
-        self.tap(MAIN_KB_CLEAR, wait=0.4)
-        self.tap(MAIN_INPUT_AREA, wait=0.3)
+        self.tap(self.layout.main_kb_clear, wait=0.4)
+        self.tap(self.layout.main_input_area, wait=0.3)
         self.ui.text("9+16")
         time.sleep(0.4)
-        self.tap(MAIN_KB_EVAL, wait=0.8)
+        self.tap(self.layout.main_kb_eval, wait=0.8)
         self.shot("82-keyboard-evaluated")
         self.assertEqual(self.last_result(), "25")
 
         # Disable "Use on-screen keyboard" via the Settings switch and verify keypad returns
         self.open_menu("settings")
-        self.tap(SET_KEYBOARD_SWITCH, wait=0.6)
+        self.tap(self.layout.set_keyboard_switch, wait=0.6)
         self.assertEqual(self.read_conf().get("keyboardInput"), "false")
         self.go_back()
 
         # Quick-toggle button on MainPage: Keypad -> Keyboard -> Keypad
-        self.tap(MAIN_MODE_TOGGLE, wait=0.6)
+        self.tap(self.layout.main_mode_toggle, wait=0.6)
         self.assertEqual(self.read_conf().get("keyboardInput"), "true")
         self.shot("83-quick-toggle-keyboard")
-        self.tap(MAIN_MODE_TOGGLE, wait=0.6)
+        self.tap(self.layout.main_mode_toggle, wait=0.6)
         self.assertEqual(self.read_conf().get("keyboardInput"), "false")
         self.shot("84-quick-toggle-keypad")
 
@@ -523,15 +624,15 @@ class QalculateUITest(unittest.TestCase):
         # 1. Online currency rate update must be disabled in Unit converter
         self.open_menu("units")
         shot_units_before = self.shot("90-offline-units")
-        self.ui.swipe(256, 60, 256, 420, duration_ms=500, shot=True)
+        self.ui.swipe(*self.layout.units_menu_swipe, duration_ms=500)
         time.sleep(0.8)
         self.shot("91-offline-units-menu")
         # Tap the disabled "Update exchange rates (offline)" pulley item; menu remains open/no crash
-        self.tap((256, 290), wait=0.8)
+        self.tap(self.layout.units_menu_item, wait=0.8)
         # Close pulley menu if still open and verify offline unit conversion & swap still work
-        self.ui.swipe(256, 420, 256, 120, duration_ms=300, shot=True)
+        self.ui.swipe(*self.layout.units_menu_close, duration_ms=300)
         time.sleep(0.5)
-        self.tap((256, 336), wait=0.6)  # swap m <-> ft
+        self.tap(self.layout.units_swap, wait=0.6)  # swap m <-> ft
         shot_units_after = self.shot("92-offline-units-swapped")
         self.assertNotEqual(shot_units_before.read_bytes(), shot_units_after.read_bytes())
         self.assert_alive(pid)
@@ -546,25 +647,25 @@ class QalculateUITest(unittest.TestCase):
 
         self.select_keypad("scientific")
         self.clear()
-        self.tap(fn_key("scientific", 0, 0, 5))   # sin(
+        self.tap(self.layout.fn_key(0, 0, 5))   # sin(
         self.keys("30)=")
         time.sleep(0.6)
         self.assertEqual(self.last_result(), "0.5")
 
         self.select_keypad("datetime")
         self.clear()
-        self.tap(fn_key("datetime", 1, 0, 5))     # date(
+        self.tap(self.layout.fn_key(1, 0, 5))     # date(
         self.keys("2026")
-        self.tap(fn_key("datetime", 4, 3, 5))     # ,
+        self.tap(self.layout.fn_key(4, 3, 5))     # ,
         self.keys("12")
-        self.tap(fn_key("datetime", 4, 3, 5))     # ,
+        self.tap(self.layout.fn_key(4, 3, 5))     # ,
         self.keys("27)=")
         time.sleep(0.6)
         self.assertEqual(self.last_result(), '"2026-12-27"')
         self.select_keypad("general")
 
         self.open_menu("bases")
-        self.tap((256, 165), wait=0.4)
+        self.tap(self.layout.bases_field, wait=0.4)
         self.ui.text("255")
         time.sleep(0.6)
         self.shot("93-offline-bases")
