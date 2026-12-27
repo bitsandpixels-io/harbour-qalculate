@@ -185,17 +185,23 @@ Page {
                 }
             }
 
-            // Cursor navigation row (+ quick Clear / Eval when keypad is hidden)
+            // Cursor navigation & input-mode row
             Row {
                 width: parent.width
                 height: Theme.itemSizeExtraSmall
+                IconButton {
+                    id: inputModeButton
+                    width: Theme.itemSizeSmall; height: parent.height
+                    icon.source: Engine.keyboardInput ? "image://theme/icon-m-dialpad" : "image://theme/icon-m-keyboard"
+                    onClicked: Engine.keyboardInput = !Engine.keyboardInput
+                }
                 Label {
                     id: notice
                     function show() { opacity = 1; hide.restart() }
-                    width: parent.width - (Engine.keyboardInput ? 4 : 2) * Theme.itemSizeSmall
+                    width: parent.width - (Engine.keyboardInput ? 5 : 3) * Theme.itemSizeSmall
                     height: parent.height
                     verticalAlignment: Text.AlignVCenter
-                    leftPadding: Theme.horizontalPageMargin
+                    leftPadding: Theme.paddingSmall
                     text: qsTr("Copied")
                     color: Theme.secondaryColor
                     font.pixelSize: Theme.fontSizeExtraSmall

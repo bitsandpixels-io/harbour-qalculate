@@ -61,10 +61,11 @@ SET_APPROX_Y = 404
 SET_BASE_Y = 462
 SET_KEYBOARD_SWITCH = (200, 535)
 
-# MainPage controls when Engine.keyboardInput is true (cursor row: <, >, Clear, =)
+# MainPage controls when Engine.keyboardInput is true (toggle, <, >, Clear, =)
 MAIN_INPUT_AREA = (350, 100)
-MAIN_KB_CLEAR = (430, 290)
-MAIN_KB_EVAL = (485, 290)
+MAIN_MODE_TOGGLE = (28, 290)
+MAIN_KB_CLEAR = (429, 290)
+MAIN_KB_EVAL = (484, 290)
 
 
 def fn_key(keypad: str, row: int, col: int, cols: int) -> tuple:
@@ -390,11 +391,19 @@ class QalculateUITest(unittest.TestCase):
         self.shot("82-keyboard-evaluated")
         self.assertEqual(self.last_result(), "25")
 
-        # Disable "Use on-screen keyboard" and verify keypad returns & works
+        # Disable "Use on-screen keyboard" via the Settings switch and verify keypad returns
         self.open_menu("settings")
         self.tap(SET_KEYBOARD_SWITCH, wait=0.6)
         self.assertEqual(self.read_conf().get("keyboardInput"), "false")
         self.go_back()
+
+        # Quick-toggle button on MainPage: Keypad -> Keyboard -> Keypad
+        self.tap(MAIN_MODE_TOGGLE, wait=0.6)
+        self.assertEqual(self.read_conf().get("keyboardInput"), "true")
+        self.shot("83-quick-toggle-keyboard")
+        self.tap(MAIN_MODE_TOGGLE, wait=0.6)
+        self.assertEqual(self.read_conf().get("keyboardInput"), "false")
+        self.shot("84-quick-toggle-keypad")
 
         self.clear()
         self.keys("4+5=")
