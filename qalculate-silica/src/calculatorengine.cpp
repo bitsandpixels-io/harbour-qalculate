@@ -44,7 +44,7 @@ CalculatorEngine::CalculatorEngine(const QString &configFile, QObject *parent)
     m_calc->setPrecision(m_precision);
     // Sailjail hides /usr/share/qalculate, so the app ships its own copy of the
     // definitions next to its QML files. Fall back to the system location.
-    const QDir bundled(QCoreApplication::applicationDirPath() + QStringLiteral("/../share/qalculate-silica/qalculate"));
+    const QDir bundled(QCoreApplication::applicationDirPath() + QStringLiteral("/../share/harbour-qalculate/qalculate"));
     if (bundled.exists(QStringLiteral("units.xml"))) {
         // Seed baseline exchange rates into local data dir if none are cached yet
         // so offline currency conversion still works inside Sailjail.

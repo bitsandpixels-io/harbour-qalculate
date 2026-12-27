@@ -80,9 +80,16 @@ jobs:
       - name: Build and validate RPMs (${{ matrix.arch }})
         run: ./scripts/ci-sfos.sh build ${{ matrix.arch }}
 
-      - name: Upload RPM artifacts (${{ matrix.arch }})
-        uses: actions/upload-artifact@v4
+      - name: Upload harbour-qalculate RPM (${{ matrix.arch }})
+        uses: actions/upload-artifact@v7
         with:
-          name: rpms-${{ matrix.arch }}
-          path: build/${{ matrix.arch }}/RPMS/*.rpm
+          path: build/${{ matrix.arch }}/RPMS/harbour-qalculate-*.${{ matrix.arch }}.rpm
+          archive: false
+          if-no-files-found: error
+
+      - name: Upload harbour-libqalculate RPM (${{ matrix.arch }})
+        uses: actions/upload-artifact@v7
+        with:
+          path: build/${{ matrix.arch }}/RPMS/harbour-libqalculate-*.${{ matrix.arch }}.rpm
+          archive: false
           if-no-files-found: error

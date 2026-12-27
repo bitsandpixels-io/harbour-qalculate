@@ -12,6 +12,7 @@ mkdir -p "${BUILD_DIR}"
 (cd "${ROOT_DIR}/qalculate-silica" && "${SFDK}" -c "target=${TARGET}" build-shell \
     bash -c "set -euo pipefail
         cd '${BUILD_DIR}'
+        rm -f calculatorengine.o tst_calculatorengine.o
         qmake -qt=5 '${ROOT_DIR}/tests/unit/unit.pro'
         make -j\$(nproc)
         ./tst_calculatorengine -v2")

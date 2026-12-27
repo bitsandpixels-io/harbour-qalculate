@@ -16,7 +16,7 @@ from typing import Dict, List, Optional, Tuple
 
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
-APP_NAME = os.environ.get("APP_NAME", "qalculate-silica")
+APP_NAME = os.environ.get("APP_NAME", "harbour-qalculate")
 APP_BIN = f"/usr/bin/{APP_NAME}"
 APP_DESKTOP = f"/usr/share/applications/{APP_NAME}.desktop"
 REMOTE_SOCK = "/run/sfdk-ui-input.sock"

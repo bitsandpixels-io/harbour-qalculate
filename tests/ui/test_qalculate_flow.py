@@ -88,9 +88,9 @@ class QalculateUITest(unittest.TestCase):
         cls.ui.ensure_running()
         cls.ui.wake()
         if os.environ.get("QALC_INSTALL") == "1":
-            rpms = sorted(glob.glob(str(ROOT_DIR / "dist" / "i486" / "libqalculate-5.13.2-*.i486.rpm")))
+            rpms = sorted(glob.glob(str(ROOT_DIR / "dist" / "i486" / "harbour-libqalculate-5.13.2-*.i486.rpm")))
             rpms = [r for r in rpms if "-devel-" not in r]
-            rpms += sorted(glob.glob(str(ROOT_DIR / "qalculate-silica" / "RPMS" / "*.i486.rpm")))
+            rpms += sorted(glob.glob(str(ROOT_DIR / "qalculate-silica" / "RPMS" / "harbour-qalculate-*.i486.rpm")))
             out = cls.ui.install_rpms(rpms)
             print(out)
         cls.ui.run_remote(f"rm -f {CONF_PATH}")
@@ -191,11 +191,11 @@ class QalculateUITest(unittest.TestCase):
 
     # ---------------------------------------------------------------- tests
     def test_00_installed(self):
-        out = self.ui.run_remote("rpm -q libqalculate qalculate-silica", "root")
-        self.assertIn("libqalculate-5.13.2", out)
-        self.assertIn("qalculate-silica-", out)
-        out = self.ui.run_remote("ls /usr/share/qalculate-silica/qalculate/units.xml "
-                                 "/usr/share/applications/qalculate-silica.desktop "
+        out = self.ui.run_remote("rpm -q harbour-libqalculate harbour-qalculate", "root")
+        self.assertIn("harbour-libqalculate-5.13.2", out)
+        self.assertIn("harbour-qalculate-", out)
+        out = self.ui.run_remote("ls /usr/share/harbour-qalculate/qalculate/units.xml "
+                                 "/usr/share/applications/harbour-qalculate.desktop "
                                  f"{APP_BIN}")
         self.assertIn("units.xml", out)
         self.shot("00-start")

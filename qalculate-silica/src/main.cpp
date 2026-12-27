@@ -13,14 +13,14 @@ int main(int argc, char *argv[])
 {
     QGuiApplication *app = SailfishApp::application(argc, argv);
     app->setOrganizationName(QStringLiteral("org.qalculate"));
-    app->setApplicationName(QStringLiteral("qalculate-silica"));
+    app->setApplicationName(QStringLiteral("harbour-qalculate"));
     app->setApplicationVersion(QStringLiteral(APP_VERSION));
 
     // Resolve the Sailjail-persisted config path before redirecting XDG dirs
     // for libqalculate's own user definitions and exchange rates.
     const QString configDir = QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation);
     QDir().mkpath(configDir);
-    const QString configFile = configDir + QStringLiteral("/qalculate-silica.conf");
+    const QString configFile = configDir + QStringLiteral("/harbour-qalculate.conf");
 
     const QString base = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
     QDir().mkpath(base + QStringLiteral("/data"));

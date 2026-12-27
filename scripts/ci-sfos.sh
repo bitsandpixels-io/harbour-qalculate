@@ -87,8 +87,8 @@ ensure_libqalculate_in_target() {
         mb2 -X -t '${target}' build-requires --refresh pull
         mb2 -X -t '${target}' build '${ROOT_DIR}/libqalculate'
         mb2 -t '${target}' build-shell --maintain zypper --non-interactive --no-gpg-checks in -f --allow-unsigned-rpm \
-            '${lq_build_dir}/RPMS/libqalculate-${LIBQALCULATE_VERSION}-'*'.${arch}.rpm' \
-            '${lq_build_dir}/RPMS/libqalculate-devel-${LIBQALCULATE_VERSION}-'*'.${arch}.rpm'
+            '${lq_build_dir}/RPMS/harbour-libqalculate-${LIBQALCULATE_VERSION}-'*'.${arch}.rpm' \
+            '${lq_build_dir}/RPMS/harbour-libqalculate-devel-${LIBQALCULATE_VERSION}-'*'.${arch}.rpm'
     "
 }
 
@@ -200,7 +200,7 @@ cmd_build() {
         fi
     "
 
-    cp -f "${lq_build_dir}/RPMS/libqalculate-${LIBQALCULATE_VERSION}-"*".${arch}.rpm" "${build_dir}/RPMS/"
+    cp -f "${lq_build_dir}/RPMS/harbour-libqalculate-${LIBQALCULATE_VERSION}-"*".${arch}.rpm" "${build_dir}/RPMS/"
     ls -lh "${build_dir}/RPMS/"*.rpm
 }
 

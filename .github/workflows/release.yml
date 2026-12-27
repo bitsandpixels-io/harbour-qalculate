@@ -104,11 +104,18 @@ jobs:
       - name: Build and validate RPMs (${{ matrix.arch }})
         run: ./scripts/ci-sfos.sh build ${{ matrix.arch }}
 
-      - name: Upload release RPM artifacts (${{ matrix.arch }})
-        uses: actions/upload-artifact@v4
+      - name: Upload release harbour-qalculate RPM (${{ matrix.arch }})
+        uses: actions/upload-artifact@v7
         with:
-          name: release-rpms-${{ matrix.arch }}
-          path: build/${{ matrix.arch }}/RPMS/*.rpm
+          path: build/${{ matrix.arch }}/RPMS/harbour-qalculate-*.${{ matrix.arch }}.rpm
+          archive: false
+          if-no-files-found: error
+
+      - name: Upload release harbour-libqalculate RPM (${{ matrix.arch }})
+        uses: actions/upload-artifact@v7
+        with:
+          path: build/${{ matrix.arch }}/RPMS/harbour-libqalculate-*.${{ matrix.arch }}.rpm
+          archive: false
           if-no-files-found: error
 
   release:
@@ -123,9 +130,9 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Download built RPMs
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
-          pattern: release-rpms-*
+          pattern: harbour-*.rpm
           path: dist
           merge-multiple: true
 
@@ -133,12 +140,12 @@ jobs:
         run: |
           ls -lh dist/
           for arch in aarch64 armv7hl i486; do
-            if ! compgen -G "dist/qalculate-silica-*.${arch}.rpm" >/dev/null; then
-              echo "Error: Missing qalculate-silica RPM for architecture '${arch}'" >&2
+            if ! compgen -G "dist/harbour-qalculate-*.${arch}.rpm" >/dev/null; then
+              echo "Error: Missing harbour-qalculate RPM for architecture '${arch}'" >&2
               exit 1
             fi
-            if ! compgen -G "dist/libqalculate-*.${arch}.rpm" >/dev/null; then
-              echo "Error: Missing libqalculate RPM for architecture '${arch}'" >&2
+            if ! compgen -G "dist/harbour-libqalculate-*.${arch}.rpm" >/dev/null; then
+              echo "Error: Missing harbour-libqalculate RPM for architecture '${arch}'" >&2
               exit 1
             fi
           done

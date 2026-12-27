@@ -55,10 +55,10 @@ When switching between architectures (`aarch64` / `i486`), run `make distclean` 
 
 ## Installation on Device (`aarch64`)
 
-Copy both `libqalculate-5.13.2-1.aarch64.rpm` and `qalculate-silica-0.1.0-1.aarch64.rpm` to the device and install with `pkcon`:
+Copy both `harbour-libqalculate-5.13.2-1.aarch64.rpm` and `harbour-qalculate-0.2.0-1.aarch64.rpm` to the device and install with `pkcon`:
 
 ```bash
-devel-su pkcon install-local libqalculate-5.13.2-1.aarch64.rpm qalculate-silica-0.1.0-1.aarch64.rpm
+devel-su pkcon install-local harbour-libqalculate-5.13.2-1.aarch64.rpm harbour-qalculate-0.2.0-1.aarch64.rpm
 ```
 
 ## Automated Unit & Emulator UI Tests

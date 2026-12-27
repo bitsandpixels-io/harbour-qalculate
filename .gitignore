@@ -16,4 +16,5 @@ qalculate-silica/*.o
 qalculate-silica/moc_*
 qalculate-silica/qrc_*
 qalculate-silica/qalculate-silica
+qalculate-silica/harbour-qalculate
 qalculate-silica/documentation.list

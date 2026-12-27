@@ -1,4 +1,4 @@
-Name:       qalculate-silica
+Name:       harbour-qalculate
 Summary:    Qalculate for Sailfish OS
 Version:    0.2.0
 Release:    1
@@ -6,7 +6,8 @@ License:    GPLv2+
 URL:        https://github.com/Qalculate/libqalculate
 Source0:    %{name}-%{version}.tar.bz2
 Requires:   sailfishsilica-qt5 >= 0.10.9
-Requires:   libqalculate >= 5.13.2
+Requires:   harbour-libqalculate >= 5.13.2
+Obsoletes:  qalculate-silica <= 0.2.0
 BuildRequires:  pkgconfig(sailfishapp) >= 1.0.2
 BuildRequires:  pkgconfig(Qt5Core)
 BuildRequires:  pkgconfig(Qt5Qml)
@@ -24,7 +25,7 @@ bin/oct/dec/hex number base converter.
 %setup -q -n %{name}-%{version}
 
 %build
-rm -f Makefile *.o moc_* qrc_* qalculate-silica
+rm -f Makefile *.o moc_* qrc_* qalculate-silica harbour-qalculate
 %qmake5
 %make_build
 

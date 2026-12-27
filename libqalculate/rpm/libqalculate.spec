@@ -1,10 +1,12 @@
-Name:       libqalculate
+Name:       harbour-libqalculate
 Summary:    Multi-purpose desktop calculator library
 Version:    5.13.2
 Release:    1
 License:    GPLv2+
 URL:        https://github.com/Qalculate/libqalculate
-Source0:    %{name}-%{version}.tar.gz
+Source0:    libqalculate-%{version}.tar.gz
+Provides:   libqalculate = %{version}-%{release}
+Obsoletes:  libqalculate <= %{version}-%{release}
 BuildRequires: gcc-c++
 BuildRequires: pkgconfig(libxml-2.0)
 BuildRequires: pkgconfig(gmp)
@@ -23,6 +25,8 @@ This package contains the calculation library and the qalc CLI.
 %package devel
 Summary: Development files for %{name}
 Requires: %{name} = %{version}-%{release}
+Provides: libqalculate-devel = %{version}-%{release}
+Obsoletes: libqalculate-devel <= %{version}-%{release}
 Requires: gmp-devel
 Requires: mpfr-devel
 Requires: libxml2-devel
@@ -33,15 +37,15 @@ Headers and pkg-config file for libqalculate.
 %prep
 
 %build
-rm -rf %{name}-%{version}
-if [ -f %{name}-%{version}.tar.gz ]; then tar xzf %{name}-%{version}.tar.gz; else tar xzf %{SOURCE0}; fi
-cd %{name}-%{version}
+rm -rf libqalculate-%{version}
+if [ -f libqalculate-%{version}.tar.gz ]; then tar xzf libqalculate-%{version}.tar.gz; else tar xzf %{SOURCE0}; fi
+cd libqalculate-%{version}
 %configure --disable-static --without-icu --disable-nls --disable-insecure \
     --without-gnuplot-call
 make %{?_smp_mflags}
 
 %install
-cd %{name}-%{version}
+cd libqalculate-%{version}
 %make_install
 rm -f %{buildroot}%{_libdir}/*.la
 
@@ -50,7 +54,7 @@ rm -f %{buildroot}%{_libdir}/*.la
 
 %files
 %defattr(-,root,root,-)
-%license %{name}-%{version}/COPYING
+%license libqalculate-%{version}/COPYING
 %{_bindir}/qalc
 %{_libdir}/libqalculate.so.*
 %{_datadir}/qalculate
