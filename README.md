@@ -93,6 +93,11 @@ The single source of truth for the application version is [`VERSION`](VERSION). 
 ./scripts/bump-version.sh patch -m "Bug fixes"
 ```
 
+GitHub Actions workflows in [`.github/workflows/`](.github/workflows/) automate CI and releases using the official Sailfish OS Platform SDK ([`scripts/ci-sfos.sh`](scripts/ci-sfos.sh)):
+
+- **CI ([`ci.yml`](.github/workflows/ci.yml))**: verifies `VERSION` ↔ `.spec` sync, builds `libqalculate` and runs the `i486` QtTest unit suite, and builds + validates RPMs for `aarch64`, `armv7hl`, and `i486`.
+- **Release ([`release.yml`](.github/workflows/release.yml))**: on `v*` tags (or manual dispatch), validates tag ↔ `VERSION`, runs tests, builds RPMs for all three architectures, optionally signs RPMs (`RPM_GPG_PRIVATE_KEY`), generates `SHA256SUMS.txt`, and publishes the GitHub Release.
+
 ## License
 
 Original source code, QML UI, packaging scripts, and test scripts in this repository are licensed under the **MIT License** (see [LICENSE](LICENSE)).

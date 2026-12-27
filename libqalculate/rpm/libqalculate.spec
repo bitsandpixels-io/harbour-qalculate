@@ -61,3 +61,7 @@ rm -f %{buildroot}%{_libdir}/*.la
 %{_includedir}/libqalculate
 %{_libdir}/libqalculate.so
 %{_libdir}/pkgconfig/libqalculate.pc
+
+%changelog
+* Sun Dec 27 2026 Lukasz Tuz <lukasz@bitsandpixels.io> - 5.9.0-1
+- Port libqalculate 5.9.0 for Sailfish OS
