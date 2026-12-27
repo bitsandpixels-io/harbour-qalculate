@@ -10,6 +10,7 @@
 
 <p align="center">
   <img src="docs/assets/qalculate-silica-demo.webp" alt="qalculate-silica demo" width="280" />
+  <img src="docs/assets/date-conversions.png" alt="Datetime operations" width="280" />
 </p>
 
 ## Features
