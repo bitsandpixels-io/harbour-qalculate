@@ -37,11 +37,31 @@ Page {
             errorText = r.error
         }
     }
+    function toggleSign() {
+        var t = input.text
+        var p = input.cursorPosition
+        var start = p
+        while (start > 0 && /[0-9.]/.test(t.charAt(start - 1))) start--
+
+        var hasSignBefore = start > 0 && (t.charAt(start - 1) === "−" || t.charAt(start - 1) === "-")
+        var isUnary = hasSignBefore && (start - 1 === 0 || /[+\-−×÷*/(^,= ]/.test(t.charAt(start - 2)))
+
+        if (isUnary) {
+            input.text = t.slice(0, start - 1) + t.slice(start)
+            input.cursorPosition = Math.max(0, p - 1)
+        } else {
+            input.text = t.slice(0, start) + "−" + t.slice(start)
+            input.cursorPosition = p + 1
+        }
+        resultText = ""
+        errorText = ""
+    }
     function act(action) {
         switch (action) {
         case "back": backspace(); break
         case "clear": input.text = ""; resultText = ""; errorText = ""; break
         case "eval": calculate(); break
+        case "negate": toggleSign(); break
         case "ans":
             insert(Engine.lastResult !== "" ? Engine.lastResult : "0")
             break

@@ -13,7 +13,16 @@ var numeric = [
     [ k("0", "0", "num"), k(".", ".", "num"), a("=", "eval", "eq"), k("+", "+", "op") ]
 ]
 
-var names = ["General", "Scientific", "Programming", "Algebra", "Date & time"]
+var names = ["General", "Scientific", "Programming", "Algebra", "Date & time", "Basic"]
+
+// Full 4x5 layout for "Basic" mode (replaces function + shared numeric blocks)
+var basic = [
+    [ a("C", "clear"), a("+/−", "negate", "op"), k("%", "%", "op"), k("÷", "÷", "op") ],
+    [ k("7", "7", "num"), k("8", "8", "num"), k("9", "9", "num"), k("×", "×", "op") ],
+    [ k("4", "4", "num"), k("5", "5", "num"), k("6", "6", "num"), k("−", "−", "op") ],
+    [ k("1", "1", "num"), k("2", "2", "num"), k("3", "3", "num"), k("+", "+", "op") ],
+    [ k("0", "0", "num"), k(".", ".", "num"), a("⌫", "back"), a("=", "eval", "eq") ]
+]
 
 var functions = [
     // 0: General
@@ -51,5 +60,7 @@ var functions = [
         [ k("week", "week("), k("wkday", "weekday("), k("yday", "yearday("), k("to unix", "timestamp("), k("to date", "stamptodate(") ],
         [ k("d", " d", "op"), k("h", " h", "op"), k("min", " min", "op"), k("s", " s", "op"), k("wk", " weeks", "op") ],
         [ k("\"", "\"", "op"), k(":", ":", "op"), k("-", "-", "op"), k(",", ", ", "op"), a("ans", "ans") ]
-    ]
+    ],
+    // 5: Basic (uses Keypads.basic full-grid layout)
+    []
 ]

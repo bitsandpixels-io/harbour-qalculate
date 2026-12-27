@@ -82,48 +82,85 @@ Column {
         }
     }
 
-    // Fixed height (5 rows) so the keypad selector never jumps between keypads
+    readonly property bool isCustomLayout: Engine.keypad === 5
+    readonly property real totalBodyHeight: Theme.itemSizeSmall * 0.8 * 5 + Theme.paddingSmall + Theme.itemSizeSmall * 5
+
+    // Fixed-height keypad body so switching modes never shifts the tab bar or history
     Item {
         width: pad.width
-        height: Theme.itemSizeSmall * 0.8 * 5
+        height: pad.totalBodyHeight
+
         Column {
+            visible: !pad.isCustomLayout
             width: parent.width
-        Repeater {
-            model: Keypads.functions[Engine.keypad]
-            Row {
+
+            Item {
                 width: pad.width
-                property var rowKeys: modelData
-                Repeater {
-                    model: rowKeys
-                    KeyButton {
-                        width: pad.width / rowKeys.length
-                        height: Theme.itemSizeSmall * 0.8
-                        text: pad.keyText(modelData)
-                        kind: modelData.kind
-                        active: pad.keyActive(modelData)
-                        onActivated: pad.press(modelData)
+                height: Theme.itemSizeSmall * 0.8 * 5
+                Column {
+                    width: parent.width
+                    Repeater {
+                        model: pad.isCustomLayout ? [] : Keypads.functions[Engine.keypad]
+                        Row {
+                            width: pad.width
+                            property var rowKeys: modelData
+                            Repeater {
+                                model: rowKeys
+                                KeyButton {
+                                    width: pad.width / rowKeys.length
+                                    height: Theme.itemSizeSmall * 0.8
+                                    text: pad.keyText(modelData)
+                                    kind: modelData.kind
+                                    active: pad.keyActive(modelData)
+                                    onActivated: pad.press(modelData)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Item { width: 1; height: Theme.paddingSmall }
+
+            Repeater {
+                model: pad.isCustomLayout ? [] : Keypads.numeric
+                Row {
+                    width: pad.width
+                    property var rowKeys: modelData
+                    Repeater {
+                        model: rowKeys
+                        KeyButton {
+                            width: pad.width / rowKeys.length
+                            text: modelData.t
+                            kind: modelData.kind
+                            onActivated: pad.press(modelData)
+                            onLongPressed: if (modelData.a === "back") pad.actionRequested("clear")
+                        }
                     }
                 }
             }
         }
-        }
-    }
 
-    Item { width: 1; height: Theme.paddingSmall }
-
-    Repeater {
-        model: Keypads.numeric
-        Row {
-            width: pad.width
-            property var rowKeys: modelData
+        Column {
+            visible: pad.isCustomLayout
+            width: parent.width
             Repeater {
-                model: rowKeys
-                KeyButton {
-                    width: pad.width / rowKeys.length
-                    text: modelData.t
-                    kind: modelData.kind
-                    onActivated: pad.press(modelData)
-                    onLongPressed: if (modelData.a === "back") pad.actionRequested("clear")
+                model: Keypads.basic
+                Row {
+                    width: pad.width
+                    property var rowKeys: modelData
+                    Repeater {
+                        model: rowKeys
+                        KeyButton {
+                            width: pad.width / rowKeys.length
+                            height: pad.totalBodyHeight / Keypads.basic.length
+                            text: pad.keyText(modelData)
+                            kind: modelData.kind
+                            active: pad.keyActive(modelData)
+                            onActivated: pad.press(modelData)
+                            onLongPressed: if (modelData.a === "back") pad.actionRequested("clear")
+                        }
+                    }
                 }
             }
         }

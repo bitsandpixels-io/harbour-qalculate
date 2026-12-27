@@ -43,7 +43,14 @@ if not OUT_DIR.is_absolute():
 # All coordinates are screenshot pixels (512x1136), used with shot=True.
 KEYPAD_TABS = {"general": (58, 555), "scientific": (176, 555),
                "programming": (294, 555), "algebra": (415, 555),
-               "datetime": (450, 555)}
+               "datetime": (395, 555), "basic": (470, 555)}
+BASIC = {
+    "C": (64, 643), "+/-": (193, 643), "%": (322, 643), "÷": (451, 643),
+    "7": (64, 751), "8": (193, 751), "9": (322, 751), "×": (451, 751),
+    "4": (64, 859), "5": (193, 859), "6": (322, 859), "−": (451, 859),
+    "1": (64, 967), "2": (193, 967), "3": (322, 967), "+": (451, 967),
+    "0": (64, 1075), ".": (193, 1075), "back": (322, 1075), "=": (451, 1075),
+}
 # Numeric block (always at the bottom of the screen)
 NUM = {
     "7": (64, 917), "8": (193, 917), "9": (322, 917), "÷": (451, 917),
@@ -180,11 +187,13 @@ class QalculateUITest(unittest.TestCase):
         self.tap((256, combo_y + 60 + item_index * 58), wait=0.5)
 
     def select_keypad(self, name: str):
-        if name == "datetime":
-            self.ui.swipe(440, 555, 80, 555, duration_ms=350, shot=True)
+        if name in ("datetime", "basic"):
+            self.ui.swipe(440, 555, 40, 555, duration_ms=350, shot=True)
             time.sleep(0.4)
         elif name == "general":
-            self.ui.swipe(80, 555, 440, 555, duration_ms=350, shot=True)
+            self.ui.swipe(80, 555, 460, 555, duration_ms=350, shot=True)
+            time.sleep(0.25)
+            self.ui.swipe(80, 555, 460, 555, duration_ms=350, shot=True)
             time.sleep(0.4)
         self.tap(KEYPAD_TABS[name], wait=0.6)
 
@@ -317,6 +326,43 @@ class QalculateUITest(unittest.TestCase):
         self.keys(")=")
         time.sleep(0.8)
         self.assertEqual(self.last_result(), "364")
+        self.assert_alive(pid)
+        self.select_keypad("general")
+
+    def test_48_basic_keypad(self):
+        pid = self.pid()
+        self.select_keypad("basic")
+        self.shot("48-basic")
+
+        def basic_tap(seq):
+            for key in seq:
+                self.tap(BASIC[key], wait=0.35)
+
+        # +/- sign change + addition: -15 + 20 = 5
+        self.tap(BASIC["C"], wait=0.3)
+        basic_tap(["1", "5", "+/-", "+", "2", "0"])
+        self.tap(BASIC["="], wait=0.8)
+        self.assertEqual(self.last_result(), "5")
+
+        # Toggling +/- twice cancels out: 15 -> -15 -> 15 + 5 = 20
+        self.tap(BASIC["C"], wait=0.3)
+        basic_tap(["1", "5", "+/-", "+/-", "+", "5"])
+        self.tap(BASIC["="], wait=0.8)
+        self.assertEqual(self.last_result(), "20")
+
+        # Percentage: 200 * 15% = 30
+        self.tap(BASIC["C"], wait=0.3)
+        basic_tap(["2", "0", "0", "×", "1", "5", "%"])
+        self.tap(BASIC["="], wait=0.8)
+        self.assertEqual(self.last_result(), "30")
+
+        # Division, subtraction, decimal, and backspace
+        self.tap(BASIC["C"], wait=0.3)
+        basic_tap(["9", "0", "÷", "3", "−", "5", ".", "5", "back"])
+        self.tap(BASIC["="], wait=0.8)
+        self.assertEqual(self.last_result(), "25")
+
+        self.tap(BASIC["C"], wait=0.3)
         self.assert_alive(pid)
         self.select_keypad("general")
 
