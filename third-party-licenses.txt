@@ -1,0 +1,120 @@
+Third-Party Licenses and Notices
+================================
+
+Original source code, QML UI files, packaging specs, helper scripts, and test
+scripts in this repository are licensed under the MIT License (see LICENSE).
+
+Note on combined binary distribution: `qalculate-silica` dynamically links
+against `libqalculate`, which is licensed under the GNU General Public License
+version 2 or later (GPLv2+). Consequently, compiled binary RPMs of
+`qalculate-silica` that link `libqalculate` are distributed under GPLv2+ terms
+(matching `License: GPLv2+` in `qalculate-silica/rpm/qalculate-silica.spec`).
+
+This file lists the licenses and notices of all third-party dependencies used
+to build and run `libqalculate` and `qalculate-silica` on Sailfish OS 5.1.0.11.
+
+--------------------------------------------------------------------------------
+1. Ported & Bundled Calculation Engine
+--------------------------------------------------------------------------------
+
+1.1. libqalculate (v5.9.0)
+URL: https://github.com/Qalculate/libqalculate
+Copyright: Hanna Knutsson <hanna.knutsson@protonmail.com> and contributors
+License: GNU General Public License v2.0 or later (GPLv2+)
+
+Built from the official v5.9.0 source tarball with:
+  --disable-static --without-icu --disable-nls --disable-insecure --without-gnuplot-call
+
+At runtime, `qalculate-silica` also bundles a copy of libqalculate's XML
+definition files (currencies.xml, datasets.xml, elements.xml,
+eurofxref-daily.xml, functions.xml, planets.xml, prefixes.xml, units.xml,
+variables.xml) under `/usr/share/qalculate-silica/qalculate/` so they remain
+accessible inside Sailjail. These data files are part of `libqalculate`
+(GPLv2+).
+
+                    GNU GENERAL PUBLIC LICENSE
+                       Version 2, June 1991
+
+ Copyright (C) 1989, 1991 Free Software Foundation, Inc.,
+ <https://fsf.org/>
+ Everyone is permitted to copy and distribute verbatim copies
+ of this license document, but changing it is not allowed.
+
+See the COPYING file in the libqalculate v5.9.0 source distribution or
+<https://www.gnu.org/licenses/old-licenses/gpl-2.0.html> for the full text.
+
+--------------------------------------------------------------------------------
+2. System / Dynamically Linked & Build-Time Dependencies (Sailfish OS 5.1.0.11)
+--------------------------------------------------------------------------------
+
+The following components are provided by the Sailfish OS 5.1.0.11 SDK target and
+runtime environment and are dynamically linked or used during compilation and
+packaging:
+
+2.1. GNU Multiple Precision Arithmetic Library (GMP) — gmp / gmp-devel (6.3.0)
+URL: http://gmplib.org/
+License: LGPLv3+ or GPLv2+
+
+2.2. GNU MPFR Library (MPFR) — mpfr / mpfr-devel (4.2.1)
+URL: http://www.mpfr.org/
+License: LGPLv3+ and GPLv3+ and GFDL
+
+2.3. GNU MPC Library — mpc (1.3.1, transitive dependency of mpfr-devel)
+URL: http://www.multiprecision.org/
+License: LGPLv3+
+
+2.4. libxml2 — libxml2 / libxml2-devel (2.13.9)
+URL: https://github.com/sailfishos/libxml2
+License: MIT
+
+2.5. libcurl — libcurl / libcurl-devel (8.19.0)
+URL: https://github.com/sailfishos/curl
+License: MIT
+
+2.6. OpenSSL — openssl-libs (3.5.6, transitive dependency via libcurl)
+URL: https://github.com/sailfishos/openssl/
+License: Apache License 2.0 (ASL 2.0)
+
+2.7. zlib — zlib (1.3.1, transitive dependency via libxml2 / libcurl)
+URL: https://github.com/sailfishos/zlib
+License: zlib and Boost
+
+2.8. XZ Utils — xz-libs (5.8.3, transitive dependency via libxml2)
+URL: https://github.com/sailfishos/xz
+License: Public Domain
+
+2.9. Qt 5 — qt5-qtcore, qt5-qtgui, qt5-qtnetwork, qt5-qtconcurrent,
+     qt5-qtdeclarative, qt5-qtdeclarative-qtquick (5.6.3)
+URL: https://www.qt.io/
+     https://github.com/sailfishos/qtdeclarative
+License: (LGPLv2.1 or LGPLv3) with Qt LGPL Exception, or GPLv3, or Qt Commercial
+
+2.10. libsailfishapp — libsailfishapp / libsailfishapp-devel (1.2.17)
+URL: https://github.com/sailfishos/libsailfishapp
+License: GNU Lesser General Public License v2.1 (LGPLv2)
+
+2.11. Sailfish Silica — sailfishsilica-qt5 / Sailfish.Silica 1.0 (1.2.154)
+URL: https://bitbucket.org/jolla/ui-sailfish-silica
+License: Proprietary (Jolla Ltd.)
+
+2.12. GNU C Library — glibc / glibc-devel (2.41)
+URL: http://www.gnu.org/software/libc/
+License: LGPLv2+ and LGPLv2+ with exceptions and GPLv2+
+
+2.13. GNU Compiler Collection & Runtime — gcc-c++, libgcc, libstdc++ (13.4.0)
+URL: https://github.com/sailfishos/gcc
+License: GPLv3+ and GPLv3+ with exceptions and GPLv2+ with exceptions and LGPLv2+ and BSD
+
+2.14. desktop-file-utils (0.26, build-time .desktop validation/installation)
+URL: https://github.com/sailfishos/desktop-file-utils
+License: GPLv2+
+
+--------------------------------------------------------------------------------
+3. Adopted Development / Testing Tooling
+--------------------------------------------------------------------------------
+
+3.1. SFDK Emulator UI Remote Control (`scripts/sfdk_ui.py`, `scripts/sfdk-ui.sh`,
+     `scripts/sfdk-test-ui.sh`)
+Adapted from `harbour-spinfish`.
+Copyright (c) 2026 Lukasz Tuz <lukasz@bitsandpixels.io>
+License: MIT License

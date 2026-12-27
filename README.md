@@ -1,0 +1,74 @@
+<p align="center">
+  <img src="qalculate-silica/icons/128x128/qalculate-silica.png" alt="Qalculate Silica Logo" />
+</p>
+<h1 align="center">qalculate-silica</h1>
+<p align="center">Native Sailfish OS Silica front end and Sailfish OS packaging for <a href="https://github.com/Qalculate/libqalculate">libqalculate</a></p>
+
+---
+
+**qalculate-silica** brings the [Qalculate!](https://qalculate.github.io/) calculation engine (`libqalculate` 5.9.0) to Sailfish OS (`aarch64` / `i486`) with a native Silica QML + C++ interface.
+
+## Features
+
+- **Selectable Keypads**:
+  - **General**: arithmetic, percentage, `mod`, squares/powers, roots, `1/x`, `π`, `ans`.
+  - **Scientific**: trigonometric & hyperbolic functions (`sin`, `cos`, `tan`, inverse/hyperbolic), `DEG`/`RAD`/`GRA` angle-unit toggle, `ln`, `log`, `eˣ`, `10ˣ`, `EXP`, `n!`, roots, `|x|`, plus configurable precision (4–100 digits), notation (Automatic / Scientific / Engineering / Plain), fraction modes, and approximation modes.
+  - **Programming**: quick `DEC` / `HEX` / `OCT` / `BIN` input & output base switching, `A–F` digits, bitwise operators (`AND`, `OR`, `XOR`, `NOT`, `<<`, `>>`), `mod`, and `0x`/`0b`/`0o` prefixes.
+  - **Algebra**: variables (`x, y, z, a, b, c`), `solve`, `diff`, `integrate`, `dsolve`, `factor`, `sum`, `gcd`.
+- **Unit Converter**: searchable category and unit pickers, unit swapping, tap-to-copy results, and on-demand currency exchange rate updates (`Update exchange rates`).
+- **Number Base Converter**: live conversion of values and bitwise/arithmetic expressions across Binary, Octal, Decimal, Hexadecimal, and a custom base (2–36) with digit grouping.
+- **Sailfish OS Integration**: PullDownMenu navigation, persistent calculation history with remorse clear, Active Cover showing the last expression and result, optional system keyboard input mode, and Sailjail sandboxing (`Internet` permission for exchange rates).
+
+## Requirements
+
+- Sailfish OS 5.1+ (`aarch64` target; verified on the Sailfish OS 5.1.0.11 SDK emulator on `i486`)
+- Sailfish OS SDK (`sfdk`) for building from source
+
+## Building from Source
+
+### 1. Build and install `libqalculate` into the SDK target
+
+Download the `libqalculate-5.9.0.tar.gz` release tarball into `libqalculate/`, then build and install the RPMs into the target sysroot:
+
+```bash
+cd libqalculate
+curl -LO https://github.com/Qalculate/libqalculate/releases/download/v5.9.0/libqalculate-5.9.0.tar.gz
+sfdk -c target=SailfishOS-5.1.0.11-aarch64 build
+sfdk -c target=SailfishOS-5.1.0.11-aarch64 build-shell --maintain sh -c \
+  'zypper --non-interactive --no-gpg-checks in -f --allow-unsigned-rpm RPMS/libqalculate-*.aarch64.rpm'
+```
+
+### 2. Build `qalculate-silica`
+
+```bash
+cd qalculate-silica
+sfdk -c target=SailfishOS-5.1.0.11-aarch64 build
+```
+
+When switching between architectures (`aarch64` / `i486`), run `make distclean` inside `qalculate-silica/` before building so object files are not reused across targets.
+
+## Installation on Device (`aarch64`)
+
+Copy both `libqalculate-5.9.0-1.aarch64.rpm` and `qalculate-silica-0.1.0-1.aarch64.rpm` to the device and install with `pkcon`:
+
+```bash
+devel-su pkcon install-local libqalculate-5.9.0-1.aarch64.rpm qalculate-silica-0.1.0-1.aarch64.rpm
+```
+
+## Automated Emulator UI Tests
+
+The `scripts/` and `tests/ui/` directories provide an automated virtual touch/keyboard UI test suite for the SFDK emulator (reusing the `sfdk_ui` harness from `harbour-spinfish`). Build `libqalculate` and `qalculate-silica` for `SailfishOS-5.1.0.11-i486`, then run:
+
+```bash
+# First run: install the sfdk-ui-inputd virtual input daemon on the emulator
+./scripts/sfdk-test-ui.sh --setup
+
+# Reinstall i486 RPMs and run the full E2E UI test suite
+QALC_INSTALL=1 ./scripts/sfdk-test-ui.sh
+```
+
+## License
+
+Original source code, QML UI, packaging scripts, and test scripts in this repository are licensed under the **MIT License** (see [LICENSE](LICENSE)).
+
+`libqalculate` is licensed under **GPLv2+** (and `qalculate-silica` binary packages link against `libqalculate`). See [third-party-licenses.txt](third-party-licenses.txt) for full details and licenses of all build and runtime dependencies.
