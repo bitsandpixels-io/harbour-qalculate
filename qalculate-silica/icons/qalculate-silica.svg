@@ -1,71 +1,179 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="86" height="86" viewBox="0 0 86 86">
-  <defs>
-    <!-- Sailfish OS diagonal base shape: 85.4x85.4 inside 86x86 (0.3px AA margin per side) -->
-    <path id="baseShape" d="M 0.3,0.3 L 43,0.3 A 42.7,42.7 0 0,1 85.7,43 L 85.7,85.7 L 43,85.7 A 42.7,42.7 0 0,1 0.3,43 Z"/>
-    <clipPath id="baseClip">
-      <use href="#baseShape"/>
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg
+   width="86"
+   height="86"
+   viewBox="0 0 86 86"
+   version="1.1"
+   id="svg15"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <defs
+     id="defs9">
+    <!-- Sailfish OS D-shape (Page 5): 85.4x85.4 inside 86x86 with 0.3px AA margin -->
+    <path
+       id="baseShape"
+       d="M 0.3,0.3 L 43,0.3 A 42.7,42.7 0 0,1 85.7,43 A 42.7,42.7 0 0,1 43,85.7 L 0.3,85.7 Z" />
+    <clipPath
+       id="baseClip">
+      <use
+         href="#baseShape"
+         id="use1" />
     </clipPath>
-    <linearGradient id="bgGrad" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#19877d"/>
-      <stop offset="55%" stop-color="#28a76e"/>
-      <stop offset="100%" stop-color="#5bbd49"/>
+    <linearGradient
+       id="leftTopGrad"
+       x1="0"
+       y1="0"
+       x2="1"
+       y2="1">
+      <stop
+         offset="0%"
+         stop-color="#3f4145"
+         id="stop1" />
+      <stop
+         offset="100%"
+         stop-color="#4e5055"
+         id="stop2" />
     </linearGradient>
-    <linearGradient id="eqGrad" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#f7a824"/>
-      <stop offset="100%" stop-color="#e36d16"/>
+    <linearGradient
+       id="leftBotGrad"
+       x1="0"
+       y1="0"
+       x2="1"
+       y2="1">
+      <stop
+         offset="0%"
+         stop-color="#55575c"
+         id="stop3" />
+      <stop
+         offset="100%"
+         stop-color="#64676d"
+         id="stop4" />
     </linearGradient>
-    <linearGradient id="sheenGrad" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.22"/>
-      <stop offset="50%" stop-color="#ffffff" stop-opacity="0.0"/>
+    <linearGradient
+       id="rightGrad"
+       x1="0"
+       y1="0"
+       x2="0.4"
+       y2="1">
+      <stop
+         offset="0%"
+         stop-color="#f52ca2"
+         id="stop5" />
+      <stop
+         offset="55%"
+         stop-color="#e5158c"
+         id="stop6" />
+      <stop
+         offset="100%"
+         stop-color="#c20d72"
+         id="stop7" />
+    </linearGradient>
+    <linearGradient
+       id="sheenGrad"
+       x1="0"
+       y1="0"
+       x2="0"
+       y2="1">
+      <stop
+         offset="0%"
+         stop-color="#ffffff"
+         stop-opacity="0.18"
+         id="stop8" />
+      <stop
+         offset="50%"
+         stop-color="#ffffff"
+         stop-opacity="0.0"
+         id="stop9" />
     </linearGradient>
   </defs>
-
-  <g clip-path="url(#baseClip)">
-    <!-- Base gradient -->
-    <rect x="0" y="0" width="86" height="86" fill="url(#bgGrad)"/>
-
-    <!-- Subtle quadrant separation -->
-    <rect x="43" y="0" width="43" height="43" fill="#000000" fill-opacity="0.10"/>
-    <rect x="0" y="43" width="43" height="43" fill="#000000" fill-opacity="0.07"/>
-
-    <!-- Warm amber equals quadrant -->
-    <rect x="43" y="43" width="43" height="43" fill="url(#eqGrad)"/>
-
+  <g
+     clip-path="url(#baseClip)"
+     id="g13">
+    <!-- Left charcoal quadrants -->
+    <rect
+       x="0"
+       y="0"
+       width="43"
+       height="43"
+       fill="url(#leftTopGrad)"
+       id="rect9" />
+    <rect
+       x="0"
+       y="43"
+       width="43"
+       height="43"
+       fill="url(#leftBotGrad)"
+       id="rect10" />
+    <!-- Right Qalculate magenta semicircle -->
+    <rect
+       x="43"
+       y="0"
+       width="43"
+       height="86"
+       fill="url(#rightGrad)"
+       id="rect11" />
     <!-- Subtle top sheen -->
-    <rect x="0" y="0" width="86" height="43" fill="url(#sheenGrad)"/>
-
-    <!-- Hairline quadrant dividers -->
-    <line x1="43" y1="0.3" x2="43" y2="85.7" stroke="#ffffff" stroke-opacity="0.12" stroke-width="0.6"/>
-    <line x1="0.3" y1="43" x2="85.7" y2="43" stroke="#ffffff" stroke-opacity="0.12" stroke-width="0.6"/>
+    <rect
+       x="0"
+       y="0"
+       width="86"
+       height="43"
+       fill="url(#sheenGrad)"
+       id="rect12" />
+    <!-- Subtle seams -->
+    <line
+       x1="0.3"
+       y1="43"
+       x2="43"
+       y2="43"
+       stroke="#ffffff"
+       stroke-opacity="0.08"
+       stroke-width="0.6"
+       id="line12" />
+    <line
+       x1="43"
+       y1="0.3"
+       x2="43"
+       y2="85.7"
+       stroke="#000000"
+       stroke-opacity="0.18"
+       stroke-width="0.6"
+       id="line13" />
   </g>
-
   <!-- Subtle inner edge highlight -->
-  <path d="M 0.9,0.9 L 43,0.9 A 42.1,42.1 0 0,1 85.1,43 L 85.1,85.1 L 43,85.1 A 42.1,42.1 0 0,1 0.9,43 Z"
-        fill="none" stroke="#ffffff" stroke-opacity="0.16" stroke-width="0.8"/>
-
-  <!-- Quadrant metaphors inside Sailfish inset safe area -->
-  <!-- Top-left: + -->
-  <g stroke="#ffffff" stroke-width="3.6" stroke-linecap="round" fill="none">
-    <line x1="15.5" y1="22.5" x2="30.5" y2="22.5"/>
-    <line x1="23" y1="15" x2="23" y2="30"/>
-  </g>
-
-  <!-- Top-right: pi (Qalculate scientific touch), inset from circular arc -->
-  <g stroke="#ffffff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" fill="none">
-    <line x1="51.5" y1="20.5" x2="67" y2="20.5"/>
-    <line x1="56" y1="20.5" x2="54.8" y2="32.5"/>
-    <path d="M 63,20.5 L 63,30.5 Q 63,32.7 65.5,32.1"/>
-  </g>
-
-  <!-- Bottom-left: multiply (x) -->
-  <g stroke="#ffffff" stroke-width="3.6" stroke-linecap="round" fill="none">
-    <line x1="19.5" y1="56.5" x2="30.5" y2="67.5"/>
-    <line x1="30.5" y1="56.5" x2="19.5" y2="67.5"/>
-  </g>
-
-  <!-- Bottom-right: equals (=) -->
-  <g stroke="#ffffff" stroke-width="3.8" stroke-linecap="round" fill="none">
-    <line x1="56" y1="60" x2="72" y2="60"/>
-    <line x1="56" y1="68" x2="72" y2="68"/>
-  </g>
+  <path
+     d="M 0.9,0.9 L 43,0.9 A 42.1,42.1 0 0,1 85.1,43 A 42.1,42.1 0 0,1 43,85.1 L 0.9,85.1 Z"
+     fill="none"
+     stroke="#ffffff"
+     stroke-opacity="0.16"
+     stroke-width="0.8"
+     id="path13" />
+  <!-- Original Qalculate metaphors: x (top-left), Omega (bottom-left), = (right) -->
+  <path
+     d="m 28.159995,27.393 c -0.296,0.333 -0.481,0.555 -0.814,0.999 -0.851,1.11 -1.295,1.48 -1.739,1.48 -0.518,0 -0.851,-0.481 -1.11,-1.517 -0.111,-0.407 -0.111,-0.481 -0.148,-0.592 -0.925,-3.774 -1.332,-5.476 -1.332,-6.031 1.665,-2.886 2.96,-4.477 3.626,-4.477 0.222,0 0.555,0.111 0.888,0.296 0.444,0.259 0.703,0.333 1.036,0.333 0.74,0 1.258,-0.555 1.258,-1.332 0,-0.814 -0.629,-1.369 -1.517,-1.369 -1.628,0 -2.997,1.332 -5.587,5.291 l -0.407,-2.035 c -0.518,-2.516 -0.925,-3.256 -1.924,-3.256 -0.851,0 -2.035,0.296 -4.329,1.073 -0.222,0.074 -0.222,0.074 -0.407,0.148 l 0.148,0.555 c 1.443,-0.37 1.702,-0.407 2.072,-0.407 0.925,0 1.147,0.333 1.665,2.553 l 1.073,4.551 -3.034,4.329 c -0.777,1.11 -1.48,1.776 -1.887,1.776 -0.222,0 -0.592,-0.111 -0.962,-0.333 -0.481,-0.259 -0.851,-0.37 -1.184,-0.37 -0.74,0 -1.258,0.555 -1.258,1.295 0,0.962 0.703,1.554 1.85,1.554 1.147,0 1.591,-0.333 3.441,-2.553 0.999,-1.221 1.813,-2.331 3.33,-4.366 l 1.11,4.44 c 0.481,1.924 0.962,2.479 2.146,2.479 1.406,0 2.368,-0.888 4.514,-4.218 z"
+     id="text13"
+     style="font-style:italic;font-size:37px;font-family:'Nimbus Roman';text-anchor:middle;fill:#f2f2f4"
+     aria-label="x" />
+  <path
+     d="m 25.734375,72.9375 h 5.25 V 70.796875 H 32.8125 V 75.5 h -9.25 v -2.84375 q 2.8125,-1.09375 4.25,-3.515625 1.453125,-2.4375 1.453125,-6.0625 0,-4.359375 -2.140625,-7 -2.140625,-2.65625 -5.609375,-2.65625 -3.46875,0 -5.609375,2.65625 -2.140625,2.640625 -2.140625,7 0,3.640625 1.4375,6.0625 1.4375,2.421875 4.234375,3.515625 V 75.5 h -9.21875 v -4.703125 h 1.828125 V 72.9375 h 5.21875 Q 14,71.578125 12.09375,68.828125 q -1.90625,-2.75 -1.90625,-6.09375 0,-2.359375 0.890625,-4.40625 0.90625,-2.046875 2.625,-3.65625 Q 15.25,53.25 17.25,52.5 q 2,-0.75 4.265625,-0.75 2.265625,0 4.25,0.75 1.984375,0.734375 3.53125,2.171875 1.734375,1.609375 2.640625,3.671875 0.90625,2.046875 0.90625,4.390625 0,3.328125 -1.921875,6.09375 -1.90625,2.75 -5.1875,4.109375 z"
+     id="text14"
+     style="font-size:32px;font-family:'DejaVu Serif';text-anchor:middle;fill:#f2f2f4"
+     aria-label="Ω" />
+  <!-- Bold white = centered in the magenta semicircle -->
+  <rect
+     x="52"
+     y="36.2"
+     width="21"
+     height="4.5"
+     rx="1.1"
+     fill="#ffffff"
+     id="rect14" />
+  <rect
+     x="52"
+     y="45.3"
+     width="21"
+     height="4.5"
+     rx="1.1"
+     fill="#ffffff"
+     id="rect15" />
 </svg>
