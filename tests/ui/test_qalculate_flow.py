@@ -66,10 +66,10 @@ SET_BASE_Y = 462
 SET_KEYBOARD_SWITCH = (200, 535)
 
 # MainPage controls when Engine.keyboardInput is true (toggle, <, >, Clear, =)
-MAIN_INPUT_AREA = (350, 100)
-MAIN_MODE_TOGGLE = (28, 290)
-MAIN_KB_CLEAR = (429, 290)
-MAIN_KB_EVAL = (484, 290)
+MAIN_INPUT_AREA = (350, 380)
+MAIN_MODE_TOGGLE = (28, 495)
+MAIN_KB_CLEAR = (429, 495)
+MAIN_KB_EVAL = (484, 495)
 
 
 def fn_key(keypad: str, row: int, col: int, cols: int) -> tuple:

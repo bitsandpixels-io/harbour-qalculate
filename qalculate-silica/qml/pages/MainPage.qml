@@ -71,8 +71,12 @@ Page {
     }
 
     SilicaFlickable {
+        id: flick
         anchors.fill: parent
         contentHeight: height
+
+        readonly property bool oskActive: Engine.keyboardInput && Qt.inputMethod.visible
+            && Qt.inputMethod.keyboardRectangle.height > 0
 
         PullDownMenu {
             MenuItem { text: qsTr("About"); onClicked: pageStack.push(Qt.resolvedUrl("AboutPage.qml")) }
@@ -82,16 +86,109 @@ Page {
             MenuItem { text: qsTr("Unit converter"); onClicked: pageStack.push(Qt.resolvedUrl("UnitsPage.qml")) }
         }
 
-        Column {
-            id: column
+        // Operations & history pane above the keypad
+        Item {
+            id: operationsPane
             anchors { top: parent.top; left: parent.left; right: parent.right }
+            height: flick.height - (flick.oskActive ? Qt.inputMethod.keyboardRectangle.height : (keypad.height + Theme.paddingMedium))
 
-            Item { width: 1; height: Theme.itemSizeSmall + Theme.paddingMedium } // pulley space
-
-            // Expression input
             Item {
-                width: parent.width
-                height: Theme.itemSizeLarge
+                id: pulleySpacer
+                anchors { top: parent.top; left: parent.left; right: parent.right }
+                height: Theme.itemSizeSmall * 0.85
+            }
+
+            // Inline scrollable history above current operation (newest at bottom, older toward top)
+            SilicaListView {
+                id: historyView
+                readonly property bool hideFirst: page.resultText !== ""
+                readonly property int visibleCount: Math.max(0, count - (hideFirst && count > 0 ? 1 : 0))
+                anchors {
+                    top: pulleySpacer.bottom
+                    left: parent.left
+                    right: parent.right
+                    bottom: currentBlock.top
+                    bottomMargin: Theme.paddingSmall / 2
+                }
+                verticalLayoutDirection: ListView.BottomToTop
+                clip: true
+                interactive: contentHeight > height
+                model: Engine.history
+                onCountChanged: if (!dragging && !flicking) positionViewAtBeginning()
+                onHideFirstChanged: if (!dragging && !flicking) positionViewAtBeginning()
+                VerticalScrollDecorator { }
+                delegate: BackgroundItem {
+                    id: histItem
+                    readonly property bool hiddenCurrent: historyView.hideFirst && index === 0
+                    width: historyView.width
+                    height: hiddenCurrent ? 0 : histCol.implicitHeight + Theme.paddingSmall * 1.4
+                    visible: !hiddenCurrent
+                    enabled: !hiddenCurrent
+                    onClicked: {
+                        input.text = modelData.expression
+                        input.cursorPosition = input.text.length
+                        page.resultText = ""
+                        page.errorText = ""
+                    }
+                    onPressAndHold: {
+                        Clipboard.text = modelData.result
+                        notice.show()
+                    }
+                    Rectangle {
+                        anchors {
+                            left: parent.left; right: parent.right; top: parent.top
+                            leftMargin: Theme.horizontalPageMargin; rightMargin: Theme.horizontalPageMargin
+                        }
+                        height: 1
+                        visible: index < historyView.count - 1
+                        color: Theme.rgba(Theme.secondaryColor, 0.28)
+                    }
+                    Column {
+                        id: histCol
+                        anchors {
+                            left: parent.left; right: parent.right
+                            leftMargin: Theme.horizontalPageMargin; rightMargin: Theme.horizontalPageMargin
+                            verticalCenter: parent.verticalCenter
+                        }
+                        Label {
+                            width: parent.width
+                            text: modelData.expression
+                            color: Theme.secondaryColor
+                            font.pixelSize: Theme.fontSizeExtraSmall
+                            horizontalAlignment: Text.AlignLeft
+                            truncationMode: TruncationMode.Fade
+                        }
+                        Label {
+                            width: parent.width
+                            text: "= " + modelData.result
+                            color: histItem.highlighted ? Theme.highlightColor : Theme.primaryColor
+                            font.pixelSize: Theme.fontSizeSmall
+                            horizontalAlignment: Text.AlignRight
+                            truncationMode: TruncationMode.Fade
+                        }
+                    }
+                }
+            }
+
+            // Current operation (expression + result/preview + cursor/mode bar)
+            Column {
+                id: currentBlock
+                anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+
+                Rectangle {
+                    anchors {
+                        left: parent.left; right: parent.right
+                        leftMargin: Theme.horizontalPageMargin; rightMargin: Theme.horizontalPageMargin
+                    }
+                    height: 1
+                    color: Theme.rgba(Theme.highlightColor, 0.28)
+                    visible: historyView.visibleCount > 0
+                }
+
+                // Expression input
+                Item {
+                    width: parent.width
+                    height: Theme.itemSizeLarge
                 MouseArea {
                     anchors.fill: parent
                     enabled: Engine.keyboardInput
@@ -245,6 +342,7 @@ Page {
         }
 
         Keypad {
+            id: keypad
             visible: !Engine.keyboardInput
             anchors { left: parent.left; right: parent.right; bottom: parent.bottom; bottomMargin: Theme.paddingMedium }
             onInsertRequested: page.insert(text)
