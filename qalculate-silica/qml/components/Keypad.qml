@@ -25,29 +25,58 @@ Column {
         else insertRequested(key.i)
     }
 
-    // Keypad selector
-    Row {
+    // Scrollable keypad selector
+    SilicaFlickable {
+        id: tabBar
         width: parent.width
-        Repeater {
-            model: Keypads.names
-            BackgroundItem {
-                width: pad.width / 4
-                height: Theme.itemSizeExtraSmall
-                onClicked: Engine.keypad = index
-                Label {
-                    anchors.centerIn: parent
-                    text: qsTr(modelData)
-                    font.pixelSize: Theme.fontSizeExtraSmall
-                    color: Engine.keypad === index ? Theme.highlightColor : Theme.secondaryColor
-                    font.bold: Engine.keypad === index
-                }
-                Rectangle {
-                    anchors { bottom: parent.bottom; horizontalCenter: parent.horizontalCenter }
-                    width: parent.width - Theme.paddingLarge
-                    height: Theme.paddingSmall / 2
-                    radius: height / 2
-                    visible: Engine.keypad === index
-                    color: Theme.highlightColor
+        height: Theme.itemSizeExtraSmall
+        contentWidth: Math.max(width, tabRow.width)
+        flickableDirection: Flickable.HorizontalFlick
+        clip: true
+
+        function ensureVisible(idx) {
+            if (idx < 0 || idx >= tabRepeater.count) return
+            var item = tabRepeater.itemAt(idx)
+            if (!item) return
+            if (item.x < contentX) {
+                contentX = item.x
+            } else if (item.x + item.width > contentX + width) {
+                contentX = Math.min(contentWidth - width, item.x + item.width - width)
+            }
+        }
+
+        Connections {
+            target: Engine
+            onKeypadChanged: tabBar.ensureVisible(Engine.keypad)
+        }
+        Component.onCompleted: ensureVisible(Engine.keypad)
+
+        Row {
+            id: tabRow
+            height: parent.height
+            Repeater {
+                id: tabRepeater
+                model: Keypads.names
+                BackgroundItem {
+                    width: Math.max(pad.width / 4.35, tabLabel.implicitWidth + Theme.paddingLarge * 1.5)
+                    height: tabBar.height
+                    onClicked: { Engine.keypad = index; tabBar.ensureVisible(index) }
+                    Label {
+                        id: tabLabel
+                        anchors.centerIn: parent
+                        text: qsTr(modelData)
+                        font.pixelSize: Theme.fontSizeExtraSmall
+                        color: Engine.keypad === index ? Theme.highlightColor : Theme.secondaryColor
+                        font.bold: Engine.keypad === index
+                    }
+                    Rectangle {
+                        anchors { bottom: parent.bottom; horizontalCenter: parent.horizontalCenter }
+                        width: parent.width - Theme.paddingLarge
+                        height: Theme.paddingSmall / 2
+                        radius: height / 2
+                        visible: Engine.keypad === index
+                        color: Theme.highlightColor
+                    }
                 }
             }
         }

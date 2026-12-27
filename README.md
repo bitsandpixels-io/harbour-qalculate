@@ -10,11 +10,12 @@
 
 ## Features
 
-- **Selectable Keypads**:
+- **Selectable Keypads** (horizontally scrollable mode tabs):
   - **General**: arithmetic, percentage, `mod`, squares/powers, roots, `1/x`, `π`, `ans`.
   - **Scientific**: trigonometric & hyperbolic functions (`sin`, `cos`, `tan`, inverse/hyperbolic), `DEG`/`RAD`/`GRA` angle-unit toggle, `ln`, `log`, `eˣ`, `10ˣ`, `EXP`, `n!`, roots, `|x|`, plus configurable precision (4–100 digits), notation (Automatic / Scientific / Engineering / Plain), fraction modes, and approximation modes.
   - **Programming**: quick `DEC` / `HEX` / `OCT` / `BIN` input & output base switching, `A–F` digits, bitwise operators (`AND`, `OR`, `XOR`, `NOT`, `<<`, `>>`), `mod`, and `0x`/`0b`/`0o` prefixes.
   - **Algebra**: variables (`x, y, z, a, b, c`), `solve`, `diff`, `integrate`, `dsolve`, `factor`, `sum`, `gcd`.
+  - **Date & time**: `now`, `today`, `tomorrow`, `yesterday`, `to utc`, `date`, `days`, `addDays`/`addMonths`/`addYears`, `week`/`weekday`/`yearday`, `timestamp`/`stamptodate`, time units (`d`, `h`, `min`, `s`, `weeks`), and quote/date separators (`"`, `:`, `-`, `,`).
 - **Unit Converter**: searchable category and unit pickers, unit swapping, tap-to-copy results, and on-demand currency exchange rate updates (`Update exchange rates`).
 - **Number Base Converter**: live conversion of values and bitwise/arithmetic expressions across Binary, Octal, Decimal, Hexadecimal, and a custom base (2–36) with digit grouping.
 - **Sailfish OS Integration**: PullDownMenu navigation, persistent calculation history with remorse clear, Active Cover showing the last expression and result, optional system keyboard input mode, and Sailjail sandboxing (`Internet` permission for exchange rates).

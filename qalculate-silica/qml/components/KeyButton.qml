@@ -28,10 +28,14 @@ BackgroundItem {
 
     Label {
         anchors.centerIn: parent
+        width: parent.width - Theme.paddingMedium
+        horizontalAlignment: Text.AlignHCenter
         text: key.text
         color: key.highlighted || key.active || key.kind === "eq" ? Theme.highlightColor : (key.kind === "op" ? Theme.secondaryHighlightColor : Theme.primaryColor)
         font.pixelSize: key.kind === "num" || key.kind === "eq" ? Theme.fontSizeLarge
                         : (text.length > 3 ? Theme.fontSizeExtraSmall : Theme.fontSizeMedium)
+        fontSizeMode: Text.Fit
+        minimumPixelSize: Theme.fontSizeTiny
     }
 
     onClicked: activated()

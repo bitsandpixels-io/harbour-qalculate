@@ -38,8 +38,9 @@ CONF_PATH = f"/home/defaultuser/.config/org.qalculate/{APP_NAME}/{APP_NAME}.conf
 OUT_DIR = ROOT_DIR / "build" / "ui-test"
 
 # All coordinates are screenshot pixels (512x1136), used with shot=True.
-KEYPAD_TABS = {"general": (64, 555), "scientific": (193, 555),
-               "programming": (322, 555), "algebra": (451, 555)}
+KEYPAD_TABS = {"general": (58, 555), "scientific": (176, 555),
+               "programming": (294, 555), "algebra": (415, 555),
+               "datetime": (450, 555)}
 # Numeric block (always at the bottom of the screen)
 NUM = {
     "7": (64, 917), "8": (193, 917), "9": (322, 917), "÷": (451, 917),
@@ -172,6 +173,15 @@ class QalculateUITest(unittest.TestCase):
         self.tap((256, combo_y), wait=0.6)
         self.tap((256, combo_y + 60 + item_index * 58), wait=0.5)
 
+    def select_keypad(self, name: str):
+        if name == "datetime":
+            self.ui.swipe(440, 555, 80, 555, duration_ms=350, shot=True)
+            time.sleep(0.4)
+        elif name == "general":
+            self.ui.swipe(80, 555, 440, 555, duration_ms=350, shot=True)
+            time.sleep(0.4)
+        self.tap(KEYPAD_TABS[name], wait=0.6)
+
     def clear(self):
         self.tap(NUM["C"])
 
@@ -236,7 +246,7 @@ class QalculateUITest(unittest.TestCase):
 
     def test_30_programming_keypad(self):
         pid = self.pid()
-        self.tap(KEYPAD_TABS["programming"], wait=0.6)
+        self.select_keypad("programming")
         self.tap(fn_key("programming", 0, 1, 4))  # HEX
         self.shot("30-programming")
         self.clear()
@@ -248,11 +258,11 @@ class QalculateUITest(unittest.TestCase):
         self.assertEqual(self.last_result(), "0x100")
         self.tap(fn_key("programming", 0, 0, 4))  # DEC
         self.assert_alive(pid)
-        self.tap(KEYPAD_TABS["general"], wait=0.5)
+        self.select_keypad("general")
 
     def test_40_algebra_keypad(self):
         pid = self.pid()
-        self.tap(KEYPAD_TABS["algebra"], wait=0.6)
+        self.select_keypad("algebra")
         self.shot("40-algebra")
         self.clear()
         self.tap(fn_key("algebra", 1, 0, 4))      # solve(
@@ -264,7 +274,45 @@ class QalculateUITest(unittest.TestCase):
         self.tap(NUM["="], wait=1.0)
         self.assertEqual(self.last_result(), "2")
         self.assert_alive(pid)
-        self.tap(KEYPAD_TABS["general"], wait=0.5)
+        self.select_keypad("general")
+
+    def test_45_datetime_keypad(self):
+        pid = self.pid()
+        self.select_keypad("datetime")
+        self.shot("45-datetime")
+        # date(2026, 12, 27)
+        self.clear()
+        self.tap(fn_key("datetime", 1, 0, 5))     # date(
+        self.keys("2026")
+        self.tap(fn_key("datetime", 4, 3, 5))     # ,
+        self.keys("12")
+        self.tap(fn_key("datetime", 4, 3, 5))     # ,
+        self.keys("27)=")
+        time.sleep(0.8)
+        self.assertEqual(self.last_result(), '"2026-12-27"')
+        # days("2026-01-01", "2026-12-31")
+        self.clear()
+        self.tap(fn_key("datetime", 1, 1, 5))     # days(
+        self.tap(fn_key("datetime", 4, 0, 5))     # "
+        self.keys("2026")
+        self.tap(fn_key("datetime", 4, 2, 5))     # -
+        self.keys("01")
+        self.tap(fn_key("datetime", 4, 2, 5))     # -
+        self.keys("01")
+        self.tap(fn_key("datetime", 4, 0, 5))     # "
+        self.tap(fn_key("datetime", 4, 3, 5))     # ,
+        self.tap(fn_key("datetime", 4, 0, 5))     # "
+        self.keys("2026")
+        self.tap(fn_key("datetime", 4, 2, 5))     # -
+        self.keys("12")
+        self.tap(fn_key("datetime", 4, 2, 5))     # -
+        self.keys("31")
+        self.tap(fn_key("datetime", 4, 0, 5))     # "
+        self.keys(")=")
+        time.sleep(0.8)
+        self.assertEqual(self.last_result(), "364")
+        self.assert_alive(pid)
+        self.select_keypad("general")
 
     def test_50_unit_converter(self):
         pid = self.pid()

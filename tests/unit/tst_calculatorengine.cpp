@@ -267,6 +267,28 @@ private slots:
         QCOMPARE(hexExpr.size(), 4);
         QCOMPARE(hexExpr[2].toMap()["value"].toString(), QStringLiteral("256"));
     }
+
+    void dateTimeCalculations()
+    {
+        QTemporaryDir dir;
+        CalculatorEngine engine(makeConfigPath(dir));
+        engine.setKeypad(4); // Date & time
+
+        QCOMPARE(engine.evaluate(QStringLiteral("date(2026, 12, 27)"))["result"].toString(),
+                 QStringLiteral("\"2026-12-27\""));
+        QCOMPARE(engine.evaluate(QStringLiteral("addDays(\"2026-12-27\", 10)"))["result"].toString(),
+                 QStringLiteral("\"2027-01-06\""));
+        QCOMPARE(engine.evaluate(QStringLiteral("days(\"2026-01-01\", \"2026-12-31\")"))["result"].toString(),
+                 QStringLiteral("364"));
+        QCOMPARE(engine.evaluate(QStringLiteral("week(\"2026-12-27\")"))["result"].toString(),
+                 QStringLiteral("52"));
+        QCOMPARE(engine.evaluate(QStringLiteral("weekday(\"2026-12-27\")"))["result"].toString(),
+                 QStringLiteral("7"));
+        QCOMPARE(engine.evaluate(QStringLiteral("stamptodate(1700000000) to utc"))["result"].toString(),
+                 QStringLiteral("\"2023-11-14T22:13:20Z\""));
+        QVERIFY(engine.evaluate(QStringLiteral("timestamp(today)"))["ok"].toBool());
+        QVERIFY(engine.evaluate(QStringLiteral("now to utc"))["result"].toString().endsWith(QStringLiteral("Z\"")));
+    }
 };
 
 QTEST_MAIN(TestCalculatorEngine)

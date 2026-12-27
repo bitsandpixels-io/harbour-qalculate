@@ -13,7 +13,7 @@ var numeric = [
     [ k("0", "0", "num"), k(".", ".", "num"), a("=", "eval", "eq"), k("+", "+", "op") ]
 ]
 
-var names = ["General", "Scientific", "Programming", "Algebra"]
+var names = ["General", "Scientific", "Programming", "Algebra", "Date & time"]
 
 var functions = [
     // 0: General
@@ -43,5 +43,13 @@ var functions = [
         [ k("solve", "solve("), k("diff", "diff("), k("∫", "integrate("), k("dsolve", "dsolve(") ],
         [ k("factor", "factor("), k("Σ", "sum("), k("gcd", "gcd("), k("=", "=", "op") ],
         [ k("xʸ", "^"), k("x²", "^2"), k("√", "sqrt("), k(",", ", ", "op"), a("ans", "ans") ]
+    ],
+    // 4: Date & time
+    [
+        [ k("now", "now"), k("today", "today"), k("tomorrow", "tomorrow"), k("yesterday", "yesterday"), k("UTC", " to utc", "op") ],
+        [ k("date", "date("), k("days", "days("), k("+day", "addDays("), k("+month", "addMonths("), k("+year", "addYears(") ],
+        [ k("week", "week("), k("wkday", "weekday("), k("yday", "yearday("), k("to unix", "timestamp("), k("to date", "stamptodate(") ],
+        [ k("d", " d", "op"), k("h", " h", "op"), k("min", " min", "op"), k("s", " s", "op"), k("wk", " weeks", "op") ],
+        [ k("\"", "\"", "op"), k(":", ":", "op"), k("-", "-", "op"), k(",", ", ", "op"), a("ans", "ans") ]
     ]
 ]
