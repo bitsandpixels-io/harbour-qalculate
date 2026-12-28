@@ -108,7 +108,9 @@ jobs:
       - name: Upload harbour-qalculate RPM (${{ matrix.arch }})
         uses: actions/upload-artifact@v7
         with:
-          path: build/${{ matrix.arch }}/RPMS/harbour-qalculate-*.${{ matrix.arch }}.rpm
+          path: |
+            build/${{ matrix.arch }}/RPMS/harbour-qalculate-*.${{ matrix.arch }}.rpm
+            !build/${{ matrix.arch }}/RPMS/harbour-qalculate-static-*.${{ matrix.arch }}.rpm
           archive: false
           if-no-files-found: error
 

@@ -111,7 +111,9 @@ jobs:
       - name: Upload release harbour-qalculate RPM (${{ matrix.arch }})
         uses: actions/upload-artifact@v7
         with:
-          path: build/${{ matrix.arch }}/RPMS/harbour-qalculate-*.${{ matrix.arch }}.rpm
+          path: |
+            build/${{ matrix.arch }}/RPMS/harbour-qalculate-*.${{ matrix.arch }}.rpm
+            !build/${{ matrix.arch }}/RPMS/harbour-qalculate-static-*.${{ matrix.arch }}.rpm
           archive: false
           if-no-files-found: error
 
@@ -151,15 +153,15 @@ jobs:
         run: |
           ls -lh dist/
           for arch in aarch64 armv7hl i486; do
-            if ! compgen -G "dist/harbour-qalculate-*.${arch}.rpm" >/dev/null; then
+            if ! compgen -G "dist/harbour-qalculate-[0-9]*.${arch}.rpm" >/dev/null; then
               echo "Error: Missing harbour-qalculate RPM for architecture '${arch}'" >&2
               exit 1
             fi
-            if ! compgen -G "dist/harbour-libqalculate-*.${arch}.rpm" >/dev/null; then
+            if ! compgen -G "dist/harbour-libqalculate-[0-9]*.${arch}.rpm" >/dev/null; then
               echo "Error: Missing harbour-libqalculate RPM for architecture '${arch}'" >&2
               exit 1
             fi
-            if ! compgen -G "dist/harbour-qalculate-static-*.${arch}.rpm" >/dev/null; then
+            if ! compgen -G "dist/harbour-qalculate-static-[0-9]*.${arch}.rpm" >/dev/null; then
               echo "Error: Missing harbour-qalculate-static RPM for architecture '${arch}'" >&2
               exit 1
             fi

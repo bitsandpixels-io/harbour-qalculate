@@ -41,7 +41,7 @@ rm -f "${ROOT_DIR}/dist/i486"/harbour-libqalculate-[0-9]*.i486.rpm \
 
 shopt -s nullglob
 LIB_RPMS=("${RPM_SRC_DIR}"/harbour-libqalculate-*.i486.rpm)
-APP_RPMS=("${RPM_SRC_DIR}"/harbour-qalculate-*.i486.rpm)
+APP_RPMS=("${RPM_SRC_DIR}"/harbour-qalculate-[0-9]*.i486.rpm)
 shopt -u nullglob
 
 LIB_RPMS_FILTERED=()
