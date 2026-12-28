@@ -9,18 +9,22 @@
 
 #include "calculatorengine.h"
 
+#ifndef APP_TARGET
+#define APP_TARGET "harbour-qalculate"
+#endif
+
 int main(int argc, char *argv[])
 {
     QGuiApplication *app = SailfishApp::application(argc, argv);
     app->setOrganizationName(QStringLiteral("org.qalculate"));
-    app->setApplicationName(QStringLiteral("harbour-qalculate"));
+    app->setApplicationName(QStringLiteral(APP_TARGET));
     app->setApplicationVersion(QStringLiteral(APP_VERSION));
 
     // Resolve the Sailjail-persisted config path before redirecting XDG dirs
     // for libqalculate's own user definitions and exchange rates.
     const QString configDir = QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation);
     QDir().mkpath(configDir);
-    const QString configFile = configDir + QStringLiteral("/harbour-qalculate.conf");
+    const QString configFile = configDir + QStringLiteral("/" APP_TARGET ".conf");
 
     const QString base = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
     QDir().mkpath(base + QStringLiteral("/data"));

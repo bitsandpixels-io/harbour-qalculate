@@ -10,6 +10,17 @@ __pycache__/
 libqalculate/*.tar.gz
 libqalculate/libqalculate-*/
 
+# Static build dependencies and artifacts
+harbour-qalculate-static/deps/
+harbour-qalculate-static/Makefile
+harbour-qalculate-static/*.o
+harbour-qalculate-static/moc_*
+harbour-qalculate-static/qrc_*
+harbour-qalculate-static/harbour-qalculate-static
+harbour-qalculate-static/documentation.list
+harbour-qalculate-static/_static_deps/
+harbour-qalculate-static/_static_prefix/
+
 # qmake / compiler artifacts in qalculate-silica
 qalculate-silica/Makefile
 qalculate-silica/*.o

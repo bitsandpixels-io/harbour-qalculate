@@ -9,6 +9,13 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 SFOS_VERSION="${SFOS_VERSION:-5.1.0.11}"
 LIBQALCULATE_VERSION="${LIBQALCULATE_VERSION:-5.13.2}"
+GMP_VERSION="${GMP_VERSION:-6.3.0}"
+MPFR_VERSION="${MPFR_VERSION:-4.2.1}"
+
+LIBQALCULATE_SHA256="81af6c54018d5cbc9ce4df5a82c3ffb7b195193d72dcabb904f522b69936f3e6"
+GMP_SHA256="a3c2b80201b89e68616f4ad30bc66aee4927c3ce50e33929ca819d5c43538898"
+MPFR_SHA256="277807353a6726978996945af13e52829e3abd7a9a5b7fb2793894e18f1fcbb2"
+
 SDK_BASE_URL="${SDK_BASE_URL:-https://releases.sailfishos.org/sdk}"
 SDK_ROOT="${SDK_ROOT:-/srv/sailfishos}"
 SDK_CACHE_DIR="${SDK_CACHE_DIR:-${HOME}/.cache/sailfish-sdk}"
@@ -19,9 +26,10 @@ usage() {
 Usage: scripts/ci-sfos.sh <command> [args]
 
 Commands:
-  setup <arch>    Download, checksum-verify, and initialize Platform SDK target
-  test            Build libqalculate + QtTest unit suite and run tests on i486
-  build <arch>    Build libqalculate + qalculate-silica RPMs and validate <arch>
+  setup <arch>         Download, checksum-verify, and initialize Platform SDK target
+  test                 Build libqalculate + QtTest unit suite and run tests on i486
+  build <arch>         Build all 3 targets (libqalculate, harbour-qalculate, harbour-qalculate-static)
+  build-static <arch>  Build and Harbour-validate only harbour-qalculate-static for <arch>
 EOF
 }
 
@@ -45,29 +53,71 @@ fetch_with_checksum() {
     (cd "${dest_dir}" && md5sum -c "${checksum_file}")
 }
 
+fetch_with_sha256() {
+    local url="$1"
+    local expected_sha256="$2"
+    local cache_dir="$3"
+    local dest="$4"
+    local filename="${url##*/}"
+    local cached="${cache_dir}/${filename}"
+
+    if [[ -f "${dest}" ]] && printf '%s  %s\n' "${expected_sha256}" "${dest}" | sha256sum --status -c -; then
+        return 0
+    fi
+
+    mkdir -p "${cache_dir}" "$(dirname "${dest}")"
+    if [[ -f "${cached}" ]] && printf '%s  %s\n' "${expected_sha256}" "${cached}" | sha256sum --status -c -; then
+        echo "Cache hit (sha256 verified): ${filename}"
+    else
+        echo "Downloading ${url}..."
+        curl -fsSL --retry 3 --retry-delay 5 "${url}" -o "${cached}"
+        printf '%s  %s\n' "${expected_sha256}" "${cached}" | sha256sum -c -
+    fi
+    cp -f "${cached}" "${dest}"
+}
+
 run_in_chroot() {
     local script="$1"
     "${SFOSSDK_DIR}/sdk-chroot" bash -euo pipefail -c "${script}"
 }
 
+run_mb2_check() {
+    local target="$1"
+    local suites="$2"
+    local build_dir="$3"
+
+    run_in_chroot "
+        cd '${build_dir}'
+        set +e
+        CHECK_OUT=\"\$(mb2 -t '${target}' check -s '${suites}' 2>&1)\"
+        CHECK_RC=\$?
+        set -e
+        echo \"\${CHECK_OUT}\"
+        if [[ \${CHECK_RC} -ne 0 ]] || echo \"\${CHECK_OUT}\" | grep -qE '[1-9][0-9]* errors?'; then
+            echo 'Error: mb2 check (${suites}) reported errors for ${target}' >&2
+            exit 1
+        fi
+    "
+}
+
 ensure_libqalculate_tarball() {
-    local cache_dir="${SDK_CACHE_DIR}/libqalculate"
     local tar_name="libqalculate-${LIBQALCULATE_VERSION}.tar.gz"
     local tar_url="https://github.com/Qalculate/libqalculate/releases/download/v${LIBQALCULATE_VERSION}/${tar_name}"
-    local dest="${ROOT_DIR}/libqalculate/${tar_name}"
+    fetch_with_sha256 "${tar_url}" "${LIBQALCULATE_SHA256}" \
+        "${SDK_CACHE_DIR}/libqalculate" "${ROOT_DIR}/libqalculate/${tar_name}"
+}
 
-    if [[ -f "${dest}" ]]; then
-        return 0
-    fi
+ensure_static_deps_tarballs() {
+    ensure_libqalculate_tarball
 
-    mkdir -p "${cache_dir}"
-    if [[ ! -f "${cache_dir}/${tar_name}" ]]; then
-        echo "Downloading ${tar_url}..."
-        curl -fsSL --retry 3 --retry-delay 5 "${tar_url}" -o "${cache_dir}/${tar_name}"
-    else
-        echo "Cache hit: ${tar_name}"
-    fi
-    cp -f "${cache_dir}/${tar_name}" "${dest}"
+    local deps_dir="${ROOT_DIR}/harbour-qalculate-static/deps"
+    local gmp_tar="gmp-${GMP_VERSION}.tar.xz"
+    local mpfr_tar="mpfr-${MPFR_VERSION}.tar.xz"
+
+    fetch_with_sha256 "https://ftp.gnu.org/gnu/gmp/${gmp_tar}" "${GMP_SHA256}" \
+        "${SDK_CACHE_DIR}/static-deps" "${deps_dir}/${gmp_tar}"
+    fetch_with_sha256 "https://ftp.gnu.org/gnu/mpfr/${mpfr_tar}" "${MPFR_SHA256}" \
+        "${SDK_CACHE_DIR}/static-deps" "${deps_dir}/${mpfr_tar}"
 }
 
 ensure_libqalculate_in_target() {
@@ -90,6 +140,29 @@ ensure_libqalculate_in_target() {
             '${lq_build_dir}/RPMS/harbour-libqalculate-${LIBQALCULATE_VERSION}-'*'.${arch}.rpm' \
             '${lq_build_dir}/RPMS/harbour-libqalculate-devel-${LIBQALCULATE_VERSION}-'*'.${arch}.rpm'
     "
+}
+
+build_static_target() {
+    local arch="$1"
+    local target="SailfishOS-${SFOS_VERSION}-${arch}"
+    local static_build_dir="${ROOT_DIR}/build/static-${arch}"
+
+    ensure_static_deps_tarballs
+
+    rm -rf "${static_build_dir}"
+    mkdir -p "${static_build_dir}"
+    cp -f "${ROOT_DIR}/harbour-qalculate-static/deps/gmp-${GMP_VERSION}.tar.xz" "${static_build_dir}/"
+    cp -f "${ROOT_DIR}/harbour-qalculate-static/deps/mpfr-${MPFR_VERSION}.tar.xz" "${static_build_dir}/"
+    cp -f "${ROOT_DIR}/libqalculate/libqalculate-${LIBQALCULATE_VERSION}.tar.gz" "${static_build_dir}/"
+
+    run_in_chroot "
+        cd '${static_build_dir}'
+        mb2 -t '${target}' build-init '${ROOT_DIR}/harbour-qalculate-static'
+        mb2 -X -t '${target}' build-requires --refresh pull
+        mb2 -X -t '${target}' build '${ROOT_DIR}/harbour-qalculate-static'
+    "
+
+    run_mb2_check "${target}" "rpmspec,rpmlint,harbour" "${static_build_dir}"
 }
 
 cmd_setup() {
@@ -178,6 +251,7 @@ cmd_build() {
     local target="SailfishOS-${SFOS_VERSION}-${arch}"
     local build_dir="${ROOT_DIR}/build/${arch}"
     local lq_build_dir="${ROOT_DIR}/build/libqalculate-${arch}"
+    local static_build_dir="${ROOT_DIR}/build/static-${arch}"
 
     "${ROOT_DIR}/scripts/sync-version.sh" --check
     ensure_libqalculate_in_target "${arch}"
@@ -188,20 +262,26 @@ cmd_build() {
     run_in_chroot "
         cd '${build_dir}'
         mb2 -X -t '${target}' build '${ROOT_DIR}/qalculate-silica'
-
-        set +e
-        CHECK_OUT=\"\$(mb2 -t '${target}' check -s rpmspec,rpmlint 2>&1)\"
-        CHECK_RC=\$?
-        set -e
-        echo \"\${CHECK_OUT}\"
-        if [[ \${CHECK_RC} -ne 0 ]] || echo \"\${CHECK_OUT}\" | grep -qE '[1-9][0-9]* errors?'; then
-            echo 'Error: mb2 check reported errors for ${target}' >&2
-            exit 1
-        fi
     "
+    run_mb2_check "${target}" "rpmspec,rpmlint" "${build_dir}"
+
+    build_static_target "${arch}"
 
     cp -f "${lq_build_dir}/RPMS/harbour-libqalculate-${LIBQALCULATE_VERSION}-"*".${arch}.rpm" "${build_dir}/RPMS/"
+    cp -f "${static_build_dir}/RPMS/harbour-qalculate-static-"*".${arch}.rpm" "${build_dir}/RPMS/"
     ls -lh "${build_dir}/RPMS/"*.rpm
+}
+
+cmd_build_static() {
+    local arch="${1:-}"
+    if [[ -z "${arch}" ]]; then
+        echo "Error: build-static requires <arch> (aarch64 | armv7hl | i486)" >&2
+        exit 1
+    fi
+
+    "${ROOT_DIR}/scripts/sync-version.sh" --check
+    build_static_target "${arch}"
+    ls -lh "${ROOT_DIR}/build/static-${arch}/RPMS/"*.rpm
 }
 
 main() {
@@ -217,6 +297,9 @@ main() {
             ;;
         build)
             cmd_build "$@"
+            ;;
+        build-static)
+            cmd_build_static "$@"
             ;;
         -h|--help|"")
             usage

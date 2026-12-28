@@ -53,12 +53,33 @@ sfdk -c target=SailfishOS-5.1.0.11-aarch64 build
 
 When switching between architectures (`aarch64` / `i486`), run `make distclean` inside `qalculate-silica/` before building so object files are not reused across targets.
 
-## Installation on Device (`aarch64`)
-
-Copy both `harbour-libqalculate-5.13.2-1.aarch64.rpm` and `harbour-qalculate-0.2.0-1.aarch64.rpm` to the device and install with `pkcon`:
+### 3. Build `harbour-qalculate-static` (standalone static RPM)
 
 ```bash
-devel-su pkcon install-local harbour-libqalculate-5.13.2-1.aarch64.rpm harbour-qalculate-0.2.0-1.aarch64.rpm
+mkdir -p harbour-qalculate-static/deps
+curl -fsSL https://ftp.gnu.org/gnu/gmp/gmp-6.3.0.tar.xz -o harbour-qalculate-static/deps/gmp-6.3.0.tar.xz
+curl -fsSL https://ftp.gnu.org/gnu/mpfr/mpfr-4.2.1.tar.xz -o harbour-qalculate-static/deps/mpfr-4.2.1.tar.xz
+cp libqalculate/libqalculate-5.13.2.tar.gz harbour-qalculate-static/deps/
+cd harbour-qalculate-static
+sfdk -c target=SailfishOS-5.1.0.11-aarch64 build
+```
+
+## Installation on Device (`aarch64`)
+
+### Option A: Single standalone static RPM (recommended)
+
+Install `harbour-qalculate-static` (which statically links `libqalculate`, `gmp`, and `mpfr`, requiring no extra packages beyond Sailfish OS):
+
+```bash
+devel-su pkcon install-local harbour-qalculate-static-0.5.0-1.aarch64.rpm
+```
+
+### Option B: Split dynamic RPMs
+
+Copy both `harbour-libqalculate-5.13.2-1.aarch64.rpm` and `harbour-qalculate-0.5.0-1.aarch64.rpm` to the device and install with `pkcon`:
+
+```bash
+devel-su pkcon install-local harbour-libqalculate-5.13.2-1.aarch64.rpm harbour-qalculate-0.5.0-1.aarch64.rpm
 ```
 
 ## Automated Unit & Emulator UI Tests
@@ -119,4 +140,4 @@ GitHub Actions workflows in [`.github/workflows/`](.github/workflows/) automate 
 
 Original source code, QML UI, packaging scripts, and test scripts in this repository are licensed under the **MIT License** (see [LICENSE](LICENSE)).
 
-`libqalculate` is licensed under **GPLv2+** (and `qalculate-silica` binary packages link against `libqalculate`). See [third-party-licenses.txt](third-party-licenses.txt) for full details and licenses of all build and runtime dependencies.
+`libqalculate` is licensed under **GPLv2+** (and `qalculate-silica` binary packages link against `libqalculate`; the `harbour-qalculate-static` package statically links `libqalculate`, `gmp`, and `mpfr` under **GPLv3+**). See [third-party-licenses.txt](third-party-licenses.txt) for full details and licenses of all build and runtime dependencies.

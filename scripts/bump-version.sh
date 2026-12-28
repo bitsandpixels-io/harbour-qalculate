@@ -5,6 +5,7 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SCRIPT_DIR="${ROOT_DIR}/scripts"
 VERSION_FILE="${ROOT_DIR}/VERSION"
 SPEC_FILE="${ROOT_DIR}/qalculate-silica/rpm/qalculate-silica.spec"
+STATIC_SPEC_FILE="${ROOT_DIR}/harbour-qalculate-static/rpm/harbour-qalculate-static.spec"
 
 MESSAGE=""
 COMMIT=1
@@ -149,7 +150,7 @@ fi
 if [[ "${DRY_RUN}" == "1" ]]; then
     echo "[dry-run] Current version: ${CURRENT_VERSION}"
     echo "[dry-run] New version:     ${NEW_VERSION}"
-    echo "[dry-run] Files to update: VERSION, qalculate-silica/rpm/qalculate-silica.spec"
+    echo "[dry-run] Files to update: VERSION, qalculate-silica/rpm/qalculate-silica.spec, harbour-qalculate-static/rpm/harbour-qalculate-static.spec"
     echo "[dry-run] Changelog note:  ${CHANGELOG_TEXT}"
     if [[ "${COMMIT}" == "1" ]]; then
         echo "[dry-run] Git commit:      release: ${TAG_NAME}"
@@ -165,14 +166,14 @@ printf '%s\n' "${NEW_VERSION}" > "${VERSION_FILE}"
 "${SCRIPT_DIR}/sync-version.sh" --check
 
 if [[ "${COMMIT}" == "1" ]]; then
-    git -C "${ROOT_DIR}" add -- VERSION qalculate-silica/rpm/qalculate-silica.spec
+    git -C "${ROOT_DIR}" add -- VERSION "${SPEC_FILE}" "${STATIC_SPEC_FILE}"
     COMMIT_ARGS=(commit --only -m "release: ${TAG_NAME}")
     TAG_ARGS=(tag -a "${TAG_NAME}" -m "Release ${TAG_NAME}")
     if [[ -n "${MESSAGE}" ]]; then
         COMMIT_ARGS+=(-m "${MESSAGE}")
         TAG_ARGS+=(-m "${MESSAGE}")
     fi
-    COMMIT_ARGS+=(-- VERSION qalculate-silica/rpm/qalculate-silica.spec)
+    COMMIT_ARGS+=(-- VERSION "${SPEC_FILE}" "${STATIC_SPEC_FILE}")
     git -C "${ROOT_DIR}" "${COMMIT_ARGS[@]}"
     if [[ "${TAG}" == "1" ]]; then
         git -C "${ROOT_DIR}" "${TAG_ARGS[@]}"

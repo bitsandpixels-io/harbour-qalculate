@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+X-Nemo-Application-Type=silica-qt5
+Icon=harbour-qalculate-static
+Exec=harbour-qalculate-static
+Name=Qalculate
+Name[pl]=Qalculate
+Comment=Powerful and versatile calculator
+
+[X-Sailjail]
+Permissions=Internet
+OrganizationName=org.qalculate
+ApplicationName=harbour-qalculate-static

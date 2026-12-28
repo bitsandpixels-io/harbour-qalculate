@@ -20,6 +20,10 @@ static const int MaxHistory = 200;
 static const int KeypadCount = 7;
 static const int MaxRpnUndo = 25;
 
+#ifndef APP_TARGET
+#define APP_TARGET "harbour-qalculate"
+#endif
+
 static double clampKeypadSplit(double v)
 {
     return std::max(0.30, std::min(v, 0.65));
@@ -72,7 +76,7 @@ CalculatorEngine::CalculatorEngine(const QString &configFile, QObject *parent)
     m_calc->setPrecision(m_precision);
     // Sailjail hides /usr/share/qalculate, so the app ships its own copy of the
     // definitions next to its QML files. Fall back to the system location.
-    const QDir bundled(QCoreApplication::applicationDirPath() + QStringLiteral("/../share/harbour-qalculate/qalculate"));
+    const QDir bundled(QCoreApplication::applicationDirPath() + QStringLiteral("/../share/" APP_TARGET "/qalculate"));
     if (bundled.exists(QStringLiteral("units.xml"))) {
         // Seed baseline exchange rates into local data dir if none are cached yet
         // so offline currency conversion still works inside Sailjail.

@@ -4,11 +4,15 @@ Third-Party Licenses and Notices
 Original source code, QML UI files, packaging specs, helper scripts, and test
 scripts in this repository are licensed under the MIT License (see LICENSE).
 
-Note on combined binary distribution: `qalculate-silica` dynamically links
+Note on combined binary distribution: `harbour-qalculate` dynamically links
 against `libqalculate`, which is licensed under the GNU General Public License
 version 2 or later (GPLv2+). Consequently, compiled binary RPMs of
-`qalculate-silica` that link `libqalculate` are distributed under GPLv2+ terms
+`harbour-qalculate` that link `libqalculate` are distributed under GPLv2+ terms
 (matching `License: GPLv2+` in `qalculate-silica/rpm/qalculate-silica.spec`).
+The standalone `harbour-qalculate-static` target statically links `libqalculate`
+(GPLv2+), GMP (LGPLv3+ or GPLv2+), and MPFR (LGPLv3+ and GPLv3+) into a single
+binary distributed under GPLv3+ terms (matching `License: GPLv3+` in
+`harbour-qalculate-static/rpm/harbour-qalculate-static.spec`).
 
 This file lists the licenses and notices of all third-party dependencies used
 to build and run `libqalculate` and `qalculate-silica` on Sailfish OS 5.1.0.11.

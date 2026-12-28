@@ -21,6 +21,8 @@ concurrency:
 env:
   SFOS_VERSION: "5.1.0.11"
   LIBQALCULATE_VERSION: "5.13.2"
+  GMP_VERSION: "6.3.0"
+  MPFR_VERSION: "4.2.1"
 
 jobs:
   checks:
@@ -89,11 +91,13 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Cache Sailfish OS Platform SDK & libqalculate archives
+      - name: Cache Sailfish OS Platform SDK & source tarballs
         uses: actions/cache@v4
         with:
           path: ~/.cache/sailfish-sdk
-          key: sailfish-sdk-${{ env.SFOS_VERSION }}-${{ matrix.arch }}-${{ env.LIBQALCULATE_VERSION }}
+          key: sailfish-sdk-${{ env.SFOS_VERSION }}-${{ matrix.arch }}-${{ env.LIBQALCULATE_VERSION }}-${{ env.GMP_VERSION }}-${{ env.MPFR_VERSION }}
+          restore-keys: |
+            sailfish-sdk-${{ env.SFOS_VERSION }}-${{ matrix.arch }}-${{ env.LIBQALCULATE_VERSION }}
 
       - name: Set up Sailfish OS Platform SDK (${{ matrix.arch }})
         run: ./scripts/ci-sfos.sh setup ${{ matrix.arch }}
@@ -112,5 +116,12 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           path: build/${{ matrix.arch }}/RPMS/harbour-libqalculate-*.${{ matrix.arch }}.rpm
+          archive: false
+          if-no-files-found: error
+
+      - name: Upload harbour-qalculate-static RPM (${{ matrix.arch }})
+        uses: actions/upload-artifact@v7
+        with:
+          path: build/${{ matrix.arch }}/RPMS/harbour-qalculate-static-*.${{ matrix.arch }}.rpm
           archive: false
           if-no-files-found: error
