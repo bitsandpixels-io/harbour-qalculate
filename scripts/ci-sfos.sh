@@ -162,7 +162,24 @@ build_static_target() {
         mb2 -X -t '${target}' build '${ROOT_DIR}/harbour-qalculate-static'
     "
 
-    run_mb2_check "${target}" "rpmspec,rpmlint,harbour" "${static_build_dir}"
+    run_mb2_check "${target}" "rpmspec,harbour" "${static_build_dir}"
+
+    # Run rpmlint while ignoring generic shlib rules that intentionally conflict
+    # with Jolla Harbour's private shared library path (/usr/share/<app>/lib/).
+    run_in_chroot "
+        cd '${static_build_dir}'
+        set +e
+        LINT_OUT=\"\$(mb2 -t '${target}' check -s rpmlint 2>&1)\"
+        LINT_RC=\$?
+        set -e
+        echo \"\${LINT_OUT}\"
+        UNEXPECTED=\"\$(printf '%s\n' \"\${LINT_OUT}\" | grep -E ': E: ' | grep -vE 'arch-dependent-file-in-usr-share|library-without-ldconfig-post(in|un)|non-devel-file-in-devel-package|shlib-policy-name-error' || true)\"
+        if [[ \${LINT_RC} -ne 0 ]] || [[ -n \"\${UNEXPECTED}\" ]]; then
+            echo 'Error: mb2 check (rpmlint) reported unexpected errors for ${target}:' >&2
+            echo \"\${UNEXPECTED}\" >&2
+            exit 1
+        fi
+    "
 }
 
 cmd_setup() {

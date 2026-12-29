@@ -1,5 +1,5 @@
 Name:       harbour-qalculate-static
-Summary:    Qalculate for Sailfish OS (self-contained static build)
+Summary:    Qalculate for Sailfish OS (self-contained standalone build)
 Version:    0.5.0
 Release:    1
 License:    GPLv3+
@@ -19,13 +19,18 @@ BuildRequires:  pkgconfig(libxml-2.0)
 BuildRequires:  pkgconfig(libcurl)
 BuildRequires:  desktop-file-utils
 
+# Harbour FAQ #2.6.0: do not expose bundled private libqalculate in RPM Provides/Requires.
+%define __provides_exclude_from ^%{_datadir}/%{name}/lib/.*\.so.*$
+%define __requires_exclude ^libqalculate\.so.*$
+
 %define gmp_version 6.3.0
 %define mpfr_version 4.2.1
 %define libqalculate_version 5.13.2
 
 %description
-Native Silica front end for the Qalculate! calculation library with
-libqalculate, GMP, and MPFR linked statically into a single standalone RPM.
+Native Silica front end for the Qalculate! calculation library packaged as a
+single standalone RPM with a private libqalculate shared library statically
+linked against GMP and MPFR (compatible with the Sailfish silica-qt5 booster).
 
 %prep
 
@@ -74,15 +79,18 @@ make %{?_smp_mflags}
 make install
 popd
 
+# Build libqalculate as a private shared library statically embedding libmpfr.a
+# and libgmp.a. Keeping MPFR inside a shared library preserves dynamic TLS
+# (TLSDESC) so mapplauncherd's booster-silica-qt5 can dlopen the app safely.
 pushd _static_deps/libqalculate-%{libqalculate_version}
 CPPFLAGS="-I${STAGE_PREFIX}/include" \
 CFLAGS="%{optflags} -fPIC" \
 CXXFLAGS="%{optflags} -fPIC" \
-LDFLAGS="-L${STAGE_PREFIX}/lib" \
+LDFLAGS="-L${STAGE_PREFIX}/lib -Wl,--exclude-libs,libmpfr.a:libgmp.a" \
 ./configure \
     --build=%{_build} --host=%{_host} \
     --prefix="${STAGE_PREFIX}" \
-    --enable-static --disable-shared --with-pic \
+    --enable-shared --disable-static --with-pic \
     --disable-textport --disable-unittests \
     --without-icu --disable-nls --disable-insecure \
     --without-gnuplot-call
@@ -90,8 +98,22 @@ make %{?_smp_mflags}
 make install
 popd
 
+# Guard against accidentally picking up system libgmp.so / libmpfr.so.
+if readelf -d "${STAGE_PREFIX}/lib/libqalculate.so."* | grep -qE 'lib(gmp|mpfr)\.so'; then
+    echo "Error: private libqalculate.so unexpectedly depends on system libgmp/libmpfr!" >&2
+    readelf -d "${STAGE_PREFIX}/lib/libqalculate.so."* | grep NEEDED >&2
+    exit 1
+fi
+
 %qmake5 STATIC_PREFIX="${STAGE_PREFIX}"
 %make_build
+
+# Guard against PT_TLS in the main PIE executable (breaks booster-silica-qt5 dlopen).
+if readelf -l harbour-qalculate-static | grep -qE '^[[:space:]]+TLS[[:space:]]'; then
+    echo "Error: harbour-qalculate-static unexpectedly contains a PT_TLS segment!" >&2
+    readelf -l harbour-qalculate-static >&2
+    exit 1
+fi
 
 %install
 %qmake5_install
@@ -101,6 +123,9 @@ for size in 86x86 108x108 128x128 172x172; do
     mv %{buildroot}%{_datadir}/icons/hicolor/${size}/apps/harbour-qalculate.png \
        %{buildroot}%{_datadir}/icons/hicolor/${size}/apps/%{name}.png
 done
+mkdir -p %{buildroot}%{_datadir}/%{name}/lib
+cp -a _static_prefix/lib/libqalculate.so.* %{buildroot}%{_datadir}/%{name}/lib/
+strip --strip-unneeded %{buildroot}%{_datadir}/%{name}/lib/libqalculate.so.*.*
 mkdir -p %{buildroot}%{_datadir}/%{name}/qalculate
 cp -a _static_prefix/share/qalculate/*.xml %{buildroot}%{_datadir}/%{name}/qalculate/
 desktop-file-install --delete-original \

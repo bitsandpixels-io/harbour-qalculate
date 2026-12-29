@@ -3,16 +3,13 @@ TARGET = harbour-qalculate-static
 isEmpty(STATIC_PREFIX): error("STATIC_PREFIX must point to the staged static gmp/mpfr/libqalculate prefix")
 
 CONFIG += link_pkgconfig c++17
-PKGCONFIG += sailfishapp libxml-2.0 libcurl
+PKGCONFIG += sailfishapp
 QT += quick qml concurrent network
 
 QMAKE_RPATHDIR += /usr/share/$${TARGET}/lib
 
 INCLUDEPATH = $$STATIC_PREFIX/include ../qalculate-silica/src $$INCLUDEPATH
-LIBS += $$STATIC_PREFIX/lib/libqalculate.a \
-        $$STATIC_PREFIX/lib/libmpfr.a \
-        $$STATIC_PREFIX/lib/libgmp.a \
-        -lpthread
+LIBS += -L$$STATIC_PREFIX/lib -lqalculate
 
 SOURCES += ../qalculate-silica/src/main.cpp \
     ../qalculate-silica/src/calculatorengine.cpp

@@ -232,10 +232,16 @@ class QalculateUITest(unittest.TestCase):
             cls.ui.ensure_setup()
         cls.ui.wake()
         if os.environ.get("QALC_INSTALL") == "1":
-            lib_ver = os.environ.get("LIBQALCULATE_VERSION", "5.13.2").strip() or "5.13.2"
-            rpms = sorted(glob.glob(str(ROOT_DIR / "dist" / "i486" / f"harbour-libqalculate-{lib_ver}-*.i486.rpm")))
-            rpms = [r for r in rpms if "-devel-" not in r]
-            rpms += sorted(glob.glob(str(ROOT_DIR / "qalculate-silica" / "RPMS" / "harbour-qalculate-*.i486.rpm")))
+            if APP_NAME == "harbour-qalculate-static":
+                rpms = sorted(glob.glob(str(
+                    ROOT_DIR / "harbour-qalculate-static" / "RPMS" / "harbour-qalculate-static-[0-9]*.i486.rpm"
+                )))
+                assert rpms, "No harbour-qalculate-static i486 RPM found in harbour-qalculate-static/RPMS/"
+            else:
+                lib_ver = os.environ.get("LIBQALCULATE_VERSION", "5.13.2").strip() or "5.13.2"
+                rpms = sorted(glob.glob(str(ROOT_DIR / "dist" / "i486" / f"harbour-libqalculate-{lib_ver}-*.i486.rpm")))
+                rpms = [r for r in rpms if "-devel-" not in r]
+                rpms += sorted(glob.glob(str(ROOT_DIR / "qalculate-silica" / "RPMS" / "harbour-qalculate-[0-9]*.i486.rpm")))
             out = cls.ui.install_rpms(rpms)
             print(out)
         geom = cls.ui.geometry()
@@ -358,11 +364,19 @@ class QalculateUITest(unittest.TestCase):
 
     # ---------------------------------------------------------------- tests
     def test_00_installed(self):
-        out = self.ui.run_remote("rpm -q harbour-libqalculate harbour-qalculate", "root")
-        self.assertIn("harbour-libqalculate-5.13.2", out)
-        self.assertIn("harbour-qalculate-", out)
-        out = self.ui.run_remote("ls /usr/share/harbour-qalculate/qalculate/units.xml "
-                                 "/usr/share/applications/harbour-qalculate.desktop "
+        if APP_NAME == "harbour-qalculate-static":
+            out = self.ui.run_remote(f"rpm -q {APP_NAME}", "root")
+            self.assertIn(f"{APP_NAME}-", out)
+            deps = self.ui.run_remote(f"rpm -qR {APP_NAME}", "root")
+            self.assertNotIn("libqalculate", deps)
+            self.assertNotIn("libgmp", deps)
+            self.assertNotIn("libmpfr", deps)
+        else:
+            out = self.ui.run_remote("rpm -q harbour-libqalculate harbour-qalculate", "root")
+            self.assertIn("harbour-libqalculate-5.13.2", out)
+            self.assertIn("harbour-qalculate-", out)
+        out = self.ui.run_remote(f"ls /usr/share/{APP_NAME}/qalculate/units.xml "
+                                 f"/usr/share/applications/{APP_NAME}.desktop "
                                  f"{APP_BIN}")
         self.assertIn("units.xml", out)
         self.shot("00-start")

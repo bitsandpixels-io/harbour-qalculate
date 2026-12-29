@@ -68,7 +68,7 @@ sfdk -c target=SailfishOS-5.1.0.11-aarch64 build
 
 ### Option A: Single standalone static RPM (recommended)
 
-Install `harbour-qalculate-static` (which statically links `libqalculate`, `gmp`, and `mpfr`, requiring no extra packages beyond Sailfish OS):
+Install `harbour-qalculate-static` (a single standalone RPM bundling a private `libqalculate` shared library with `gmp` and `mpfr` linked statically, requiring no extra packages beyond Sailfish OS):
 
 ```bash
 devel-su pkcon install-local harbour-qalculate-static-0.5.0-1.aarch64.rpm
@@ -140,4 +140,4 @@ GitHub Actions workflows in [`.github/workflows/`](.github/workflows/) automate 
 
 Original source code, QML UI, packaging scripts, and test scripts in this repository are licensed under the **MIT License** (see [LICENSE](LICENSE)).
 
-`libqalculate` is licensed under **GPLv2+** (and `qalculate-silica` binary packages link against `libqalculate`; the `harbour-qalculate-static` package statically links `libqalculate`, `gmp`, and `mpfr` under **GPLv3+**). See [third-party-licenses.txt](third-party-licenses.txt) for full details and licenses of all build and runtime dependencies.
+`libqalculate` is licensed under **GPLv2+** (and `qalculate-silica` binary packages link against `libqalculate`; the standalone `harbour-qalculate-static` package bundles a private `libqalculate` with static `gmp` and `mpfr` under **GPLv3+**). See [third-party-licenses.txt](third-party-licenses.txt) for full details and licenses of all build and runtime dependencies.
