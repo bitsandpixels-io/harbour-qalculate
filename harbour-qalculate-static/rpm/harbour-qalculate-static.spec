@@ -1,6 +1,6 @@
 Name:       harbour-qalculate-static
 Summary:    Qalculate for Sailfish OS (self-contained standalone build)
-Version:    0.5.0
+Version:    0.5.1
 Release:    1
 License:    GPLv3+
 URL:        https://github.com/Qalculate/libqalculate
@@ -140,5 +140,8 @@ desktop-file-install --delete-original \
 %{_datadir}/icons/hicolor/*/apps/%{name}.png
 
 %changelog
+* Tue Dec 29 2026 Lukasz Tuz <lukasz@bitsandpixels.io> - 0.5.1-1
+- Standalone harbour-qalculate-static package with silica-qt5 booster support
+
 * Mon Dec 28 2026 Lukasz Tuz <lukasz@bitsandpixels.io> - 0.5.0-1
 - Add self-contained static build target harbour-qalculate-static
